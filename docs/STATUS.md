@@ -21,7 +21,7 @@ _Last updated: 2026-12-19 (Sat) IST, after Tirion install_
 2. SonarQube Cloud: org `yadnyeshkolte` (free), projects `yadnyeshkolte_lantern` and
    `yadnyeshkolte_NodeGoat` imported with Automatic Analysis (done 2026-12-19). Owner: put a
    personal token in `.env` as `SONAR_TOKEN` (file exists, mode 600).
-3. Tirion: T0 first (fix the 2 open Sonar issues: S6505 in ci.yml, S7688 in scan-secrets.sh) and record it.
+3. ✅ T0 done by Tirion (gpt-4.1 via Copilot): fixed S6505 + S7688. Recording: ~/Videos/lantern-tirion-T0-sonar-fix.mp4.
 4. Tirion: T1 → T4 from `docs/TIRION_TASKS.md` (Sun Dec 20).
 5. Tirion: T5 → T8 (Mon Dec 21), then **start the 6h+ run Monday night**.
 
@@ -33,6 +33,14 @@ _Last updated: 2026-12-19 (Sat) IST, after Tirion install_
 - Coverage in SonarQube: Automatic Analysis does not import lcov. To show coverage, switch to
   CI-based analysis (SonarCloud GitHub Action + `SONAR_TOKEN` repo secret, Automatic Analysis
   off). Check Sonar's docs before switching.
+
+## Tirion notes
+
+- Copilot plan is **free_limited_copilot**. The default model `mai-code-2-flash` is rejected; use
+  `--build-provider-profile github_copilot --build-base-model gpt-4.1` (works). Free Copilot has a
+  small monthly chat allowance, so watch usage before a 6h run of many Fixer jobs.
+- **Tirion's sandbox blocked `npm test`** (denied write to /run/containerd/containerd.sock). Fix
+  before T4/T5, because the Fixer must run tests: see `permissions.shell_sandbox` in Tirion settings.
 
 ## Blockers
 

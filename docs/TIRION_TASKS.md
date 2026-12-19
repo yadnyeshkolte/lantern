@@ -16,7 +16,7 @@ Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start eac
 
 ---
 
-## [ ] T0: fix the first SonarQube issues (record this for the demo)
+## [x] T0: fix the first SonarQube issues (record this for the demo)
 
 > Read AGENTS.md first. SonarQube Cloud reports two open issues on this repo: (1) VULNERABILITY
 > githubactions:S6505 in .github/workflows/ci.yml line 20, where `npm ci` runs without

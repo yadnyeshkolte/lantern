@@ -11,5 +11,5 @@ docker run --rm --user "$(id -u):$(id -g)" -v "$dir:/src:ro" -v "$out:/out" \
   git /src --redact --no-banner --log-level error \
   --report-format json --report-path /out/report.json >/dev/null 2>&1
 code=$?
-if [ -s "$out/report.json" ]; then cat "$out/report.json"; else echo "[]"; fi
+if [[ -s "$out/report.json" ]]; then cat "$out/report.json"; else echo "[]"; fi
 exit "$code"
