@@ -2,7 +2,7 @@
 
 Keep this short and current. Any agent: read first, update before you stop.
 
-_Last updated: 2026-12-19 (Sat) IST_
+_Last updated: 2026-12-19 (Sat) IST, after Tirion install_
 
 ## Done
 
@@ -17,7 +17,7 @@ _Last updated: 2026-12-19 (Sat) IST_
 
 ## Next
 
-1. Owner: install Tirion and connect a model provider (see Blockers).
+1. Owner: connect a model provider in Tirion (see Blockers).
 2. Owner: finish SonarQube Cloud import for `lantern` and `NodeGoat` (Automatic Analysis),
    create `SONAR_TOKEN`, put it in `.env`.
 3. Tirion: T1 → T4 from `docs/TIRION_TASKS.md` (Sun Dec 20).
@@ -31,8 +31,11 @@ _Last updated: 2026-12-19 (Sat) IST_
 
 ## Blockers
 
-- **Tirion not installed yet**: the installer needs the owner's approval to run:
-  `curl -fsSL https://raw.githubusercontent.com/tirioncode/tirion/main/install.sh | sh`
+- Tirion 0.5.0.983 is installed (CLI `~/.local/bin/tirion` + Desktop), but `tirion doctor` says
+  **no provider is configured**. Open `tirion` (or the Desktop app) and choose a model. The GitHub
+  Copilot CLI is installed on this machine, so Copilot sign-in may be the quickest route.
+- `tirion doctor` warns: **sandbox did not start** (sandboxed process exited 1). Check this before
+  running headless Fixer jobs; it may need unprivileged user namespaces / bubblewrap.
 - **No model provider on this machine** (no API keys in the env). Needed for Tirion, and
   optionally for Omega's Triage/Clerk steps (they fall back to scripted rules without one).
   Options: an API key (OpenAI/Anthropic/OpenRouter/Gemini), ChatGPT or GitHub Copilot sign-in
