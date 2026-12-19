@@ -1,0 +1,8 @@
+Read AGENTS.md and docs/DESIGN.md first. Plan, then build.
+Create `src/agents/clerk.js` and `src/report/`: build the morning report from the ledger and
+`runs/<shift>.jsonl` exactly in the shape of DESIGN.md (night-guard patrol log with IST times,
+✅ fixed with PR links and gate status, ⚠️ needs you, ❌ failed with honest reasons, stats). Write
+`reports/<date>.md` and a self-contained dark-themed `reports/<date>.html`, open or update one
+GitHub issue per shift (label `morning-report`) via `gh`, and POST to `DISCORD_WEBHOOK_URL` when it's
+set. Use the LLM only to phrase the patrol-log lines, with the template as fallback. Never print
+secret values.

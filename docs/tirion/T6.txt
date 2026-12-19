@@ -1,0 +1,8 @@
+Read AGENTS.md and docs/DESIGN.md first. Plan, then build.
+Create `src/workflow.js`: an Omega `defineWorkflow` per finding with steps
+`input → fix → gate → (retry fix ≤ 2) → record → final`, run by `AgentWorkflowRunner` whose
+`onEvent` saves every `workflow.checkpointed` event atomically to
+`state/checkpoints/<fp>.json` (cookbook 39). `runOrResume(finding)` resumes from a saved
+checkpoint and otherwise starts fresh. Add `test/restart.test.js`: spawn a child that runs a
+workflow with a fake Tirion that hangs, SIGKILL it during `fix`, resume in the test process,
+and assert finished steps ran exactly once.

@@ -1,0 +1,117 @@
+# Tirion task queue
+
+Tirion writes Lantern's product code (hackathon rule). Run these **in order**, one per
+Tirion session, from the repo root. Paste a task into Tirion (desktop or `tirion`), or
+run it headless:
+
+```sh
+tirion --prompt @docs/tirion/T1.txt --format result-json --timeout 1800
+```
+
+After each task: `/review`, run `npm test`, commit (no attribution trailers), push, and
+check that the SonarQube gate is still green. Tick the box and note it in `docs/STATUS.md`.
+
+Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start each one with
+"Read AGENTS.md and docs/DESIGN.md first. Plan, then build."
+
+---
+
+## [ ] T1: ledger, log, config (the crash-safe spine)
+
+> Read AGENTS.md and docs/DESIGN.md first. Plan, then build.
+> Create `src/config.js` (load `.env` with `process.loadEnvFile` if present, export a frozen config
+> object with defaults for every variable in `.env.example`), `src/log.js` (`createRunLog(shiftId)`
+> appends one JSON line per event to `runs/<shiftId>.jsonl` with ISO timestamp, level, agent, event,
+> fingerprint and data, and mirrors a short human line to stdout) and `src/ledger.js` (the ledger from
+> DESIGN.md in `state/ledger.json`: `fingerprint(finding)`, `upsertFinding`, `markStep(fp, step, result)`,
+> `isStepDone(fp, step)`, `list({status})`. Write atomically with tmp file + rename). Add
+> `test/ledger.test.js` proving that a ledger reloaded from disk keeps step state, that fingerprints
+> are stable, and that a half-written tmp file never corrupts the ledger. Use only Node built-ins.
+
+## [ ] T2: Scout and scanners
+
+> Read AGENTS.md and docs/DESIGN.md first. Plan, then build.
+> Create `src/scanners/sonar.js` (SonarQube Cloud Web API with `SONAR_TOKEN` bearer auth:
+> `/api/issues/search?componentKeys=<key>&types=VULNERABILITY&resolved=false` and
+> `/api/hotspots/search?projectKey=<key>&status=TO_REVIEW`, paginated), `src/scanners/osv.js`
+> (runs `scripts/scan-osv.sh <dir>` and parses osv-scanner JSON; mark `MAL-` ids as malicious),
+> `src/scanners/gitleaks.js` (runs `scripts/scan-secrets.sh <dir>`, parses the JSON report, and
+> **never keeps the secret value**, only file, line, rule), and `src/agents/scout.js` that
+> runs all three and returns normalized findings `{tool, ruleId, severity, title, file, line,
+> package, version, fixedVersion, url}` with fingerprints. Each scanner fails soft: an error
+> becomes a `scanner-error` event in the run log, not a crash. Tests use recorded JSON fixtures in
+> `test/fixtures/`, no network.
+
+## [ ] T3: Triage agent on Omega
+
+> Read AGENTS.md and docs/DESIGN.md first. Plan, then build.
+> Create `src/model.js`: if `OMEGA_LIVE_MODEL` is set use `createLiveModel` from
+> `@future-agi/omega-core/testing`, otherwise a `scriptedModel` whose turns apply the deterministic
+> rule table from DESIGN.md. Create `src/agents/triage.js`: an Omega agent spec (id `triage`, no
+> tools) run through `OmegaRuntime` with the findings as input, returning JSON
+> `{fingerprint, decision: auto-fix|needs-human|skip, reason}` per finding. Validate the model output;
+> if it is invalid, fall back to the rule table and log `triage-fallback`. Already-decided
+> fingerprints in the ledger are not re-triaged. Tests run with the scripted model.
+
+## [ ] T4: Fixer (Tirion as an Omega CLI subagent)
+
+> Read AGENTS.md and docs/DESIGN.md first. Plan, then build.
+> Create `src/agents/fixer.js`. For one auto-fix finding: create or reuse a git worktree at
+> `state/worktrees/<fp8>` on branch `lantern/<fp8>` from the target's default branch, then run Tirion
+> through Omega's `CommandSubagentRunner` with `createShellSubagentProfile({command: "tirion",
+> args: ["--prompt", <task>, "--cd", <worktree>, "--format", "result-json", "--timeout", "900",
+> "--prompt-permission-mode", "fail-on-ask"]})` (see Omega cookbook 52). The task text names the
+> finding, file, line and rule, demands the smallest safe fix, tests if the repo has them, and no
+> unrelated changes. Commit with a message `fix(security): <title> [lantern <fp8>]`. Map exit
+> codes: 0 → fixed, 75 → retry-later, other → failed with stderr tail. Make the command
+> injectable so tests use a fake CLI script instead of real Tirion.
+
+## [ ] T5: Gatekeeper and the SonarQube gate
+
+> Read AGENTS.md and docs/DESIGN.md first. Plan, then build.
+> Create `src/agents/gatekeeper.js`: run the target's tests if present, push the branch, then
+> poll SonarQube Cloud `/api/qualitygates/project_status?projectKey=<key>&branch=lantern/<fp8>`
+> (or `pullRequest=` once a draft PR exists) until OK/ERROR or a 20-minute timeout. Green →
+> open the PR with `gh pr create` **only if `gh pr list --head lantern/<fp8>` is empty**; record
+> the URL. Red → collect the new Sonar issues on that branch and return them so the workflow
+> sends them back to the Fixer (max 2 retries), then mark `gave-up` with the reason. Never merge.
+
+## [ ] T6: per-finding Omega workflow with checkpoints
+
+> Read AGENTS.md and docs/DESIGN.md first. Plan, then build.
+> Create `src/workflow.js`: an Omega `defineWorkflow` per finding with steps
+> `input → fix → gate → (retry fix ≤ 2) → record → final`, run by `AgentWorkflowRunner` whose
+> `onEvent` saves every `workflow.checkpointed` event atomically to
+> `state/checkpoints/<fp>.json` (cookbook 39). `runOrResume(finding)` resumes from a saved
+> checkpoint and otherwise starts fresh. Add `test/restart.test.js`: spawn a child that runs a
+> workflow with a fake Tirion that hangs, SIGKILL it during `fix`, resume in the test process,
+> and assert finished steps ran exactly once.
+
+## [ ] T7: Night Clerk and the morning report
+
+> Read AGENTS.md and docs/DESIGN.md first. Plan, then build.
+> Create `src/agents/clerk.js` and `src/report/`: build the morning report from the ledger and
+> `runs/<shift>.jsonl` exactly in the shape of DESIGN.md (night-guard patrol log with IST times,
+> ✅ fixed with PR links and gate status, ⚠️ needs you, ❌ failed with honest reasons, stats). Write
+> `reports/<date>.md` and a self-contained dark-themed `reports/<date>.html`, open or update one
+> GitHub issue per shift (label `morning-report`) via `gh`, and POST to `DISCORD_WEBHOOK_URL` when it's
+> set. Use the LLM only to phrase the patrol-log lines, with the template as fallback. Never print
+> secret values.
+
+## [ ] T8: the shift loop (6-hour run)
+
+> Read AGENTS.md and docs/DESIGN.md first. Plan, then build.
+> Create `src/shift.js` with args `--hours <n>` (default 7), `--target <owner/repo>` (default
+> `TARGET_REPO`), `--once`. It clones or updates the target in `state/targets/`, then loops: Scout →
+> Triage → for each auto-fix finding `runOrResume` (sequentially, capped by
+> `MAX_TIRION_RUNS_PER_SHIFT`) → sleep until the next 30-minute patrol, with a heartbeat log line
+> every 5 minutes. On SIGINT/SIGTERM it finishes writing state and exits. The Night Clerk runs at
+> the end, or at `REPORT_AT` (default 06:00 IST). Restarting with the same `--shift-id` resumes the
+> shift.
+
+## [ ] T9: polish for judges
+
+> Read AGENTS.md and docs/DESIGN.md first. Plan, then build.
+> Add `npm run demo:plug` (starts a shift, kills it with SIGKILL during a fix, restarts it and prints
+> the skip/resume lines), a `docs/RUNBOOK.md`, and make sure the SonarQube gate is green on `main`
+> with real coverage from `node --test --experimental-test-coverage --test-reporter=lcov`.

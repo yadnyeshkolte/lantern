@@ -1,0 +1,7 @@
+Read AGENTS.md and docs/DESIGN.md first. Plan, then build.
+Create `src/agents/gatekeeper.js`: run the target's tests if present, push the branch, then
+poll SonarQube Cloud `/api/qualitygates/project_status?projectKey=<key>&branch=lantern/<fp8>`
+(or `pullRequest=` once a draft PR exists) until OK/ERROR or a 20-minute timeout. Green →
+open the PR with `gh pr create` **only if `gh pr list --head lantern/<fp8>` is empty**; record
+the URL. Red → collect the new Sonar issues on that branch and return them so the workflow
+sends them back to the Fixer (max 2 retries), then mark `gave-up` with the reason. Never merge.

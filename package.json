@@ -1,0 +1,22 @@
+{
+  "name": "lantern",
+  "version": "0.1.0",
+  "description": "Lantern: an Omega agent crew that patrols your repo for security issues overnight, fixes them with Tirion behind a SonarQube gate, and leaves a morning handover report.",
+  "scripts": {
+    "test": "node --test",
+    "shift": "node src/shift.js",
+    "scan:osv": "bash scripts/scan-osv.sh",
+    "scan:secrets": "bash scripts/scan-secrets.sh"
+  },
+  "license": "Apache-2.0",
+  "type": "module",
+  "dependencies": {
+    "@future-agi/omega-core": "^1.5.0",
+    "@future-agi/omega-memory": "^1.5.0",
+    "@future-agi/omega-sdk": "^1.5.0"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=22.18"
+  }
+}

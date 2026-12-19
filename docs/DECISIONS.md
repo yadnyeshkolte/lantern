@@ -1,0 +1,26 @@
+# Decisions
+
+Short records of choices that aren't obvious from the code. Newest first.
+
+## 2026-12-19: ClamAV is optional, not core
+ClamAV matches virus signatures in files. On a source repo it almost never fires, and it gives
+Tirion nothing to fix, which earns no "work together" points. Supply-chain malware is covered by
+osv-scanner's `MAL-` advisories (found MAL-2023-462 in NodeGoat). ClamAV may be added later
+for build artifacts or uploads.
+
+## 2026-12-19: scanners run in Docker
+osv-scanner and gitleaks run from their official images (`ghcr.io/google/osv-scanner`,
+`ghcr.io/gitleaks/gitleaks`), so nothing is installed on the host and the versions match CI.
+gitleaks always runs with `--redact`, and secret values never enter logs or reports.
+
+## 2026-12-19: every LLM step has a deterministic fallback
+Triage and the Night Clerk use `OMEGA_LIVE_MODEL` when it's set, and otherwise a scripted model
+that applies the rule table and template. A missing or failing key must not end a 6-hour run.
+
+## 2026-12-19: Tirion writes product code
+Hackathon rule: Tirion must be the main build tool. Other agents set up, review, and drive
+Tirion headlessly; feature work is queued in `docs/TIRION_TASKS.md`.
+
+## 2026-12-19: NodeGoat fork as the main target
+A deliberately vulnerable Node app has enough findings for a 6-hour run and a strong demo.
+json-pretty is the "real project" target. PRs go only to these owned repos.

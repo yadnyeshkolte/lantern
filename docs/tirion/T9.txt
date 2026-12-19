@@ -1,0 +1,4 @@
+Read AGENTS.md and docs/DESIGN.md first. Plan, then build.
+Add `npm run demo:plug` (starts a shift, kills it with SIGKILL during a fix, restarts it and prints
+the skip/resume lines), a `docs/RUNBOOK.md`, and make sure the SonarQube gate is green on `main`
+with real coverage from `node --test --experimental-test-coverage --test-reporter=lcov`.

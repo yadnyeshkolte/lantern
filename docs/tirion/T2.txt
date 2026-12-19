@@ -1,0 +1,11 @@
+Read AGENTS.md and docs/DESIGN.md first. Plan, then build.
+Create `src/scanners/sonar.js` (SonarQube Cloud Web API with `SONAR_TOKEN` bearer auth:
+`/api/issues/search?componentKeys=<key>&types=VULNERABILITY&resolved=false` and
+`/api/hotspots/search?projectKey=<key>&status=TO_REVIEW`, paginated), `src/scanners/osv.js`
+(runs `scripts/scan-osv.sh <dir>` and parses osv-scanner JSON; mark `MAL-` ids as malicious),
+`src/scanners/gitleaks.js` (runs `scripts/scan-secrets.sh <dir>`, parses the JSON report, and
+**never keeps the secret value**, only file, line, rule), and `src/agents/scout.js` that
+runs all three and returns normalized findings `{tool, ruleId, severity, title, file, line,
+package, version, fixedVersion, url}` with fingerprints. Each scanner fails soft: an error
+becomes a `scanner-error` event in the run log, not a crash. Tests use recorded JSON fixtures in
+`test/fixtures/`, no network.

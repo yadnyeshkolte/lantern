@@ -1,0 +1,10 @@
+Read AGENTS.md and docs/DESIGN.md first. Plan, then build.
+Create `src/agents/fixer.js`. For one auto-fix finding: create or reuse a git worktree at
+`state/worktrees/<fp8>` on branch `lantern/<fp8>` from the target's default branch, then run Tirion
+through Omega's `CommandSubagentRunner` with `createShellSubagentProfile({command: "tirion",
+args: ["--prompt", <task>, "--cd", <worktree>, "--format", "result-json", "--timeout", "900",
+"--prompt-permission-mode", "fail-on-ask"]})` (see Omega cookbook 52). The task text names the
+finding, file, line and rule, demands the smallest safe fix, tests if the repo has them, and no
+unrelated changes. Commit with a message `fix(security): <title> [lantern <fp8>]`. Map exit
+codes: 0 → fixed, 75 → retry-later, other → failed with stderr tail. Make the command
+injectable so tests use a fake CLI script instead of real Tirion.

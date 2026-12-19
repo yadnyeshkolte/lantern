@@ -1,0 +1,8 @@
+Read AGENTS.md and docs/DESIGN.md first. Plan, then build.
+Create `src/model.js`: if `OMEGA_LIVE_MODEL` is set use `createLiveModel` from
+`@future-agi/omega-core/testing`, otherwise a `scriptedModel` whose turns apply the deterministic
+rule table from DESIGN.md. Create `src/agents/triage.js`: an Omega agent spec (id `triage`, no
+tools) run through `OmegaRuntime` with the findings as input, returning JSON
+`{fingerprint, decision: auto-fix|needs-human|skip, reason}` per finding. Validate the model output;
+if it is invalid, fall back to the rule table and log `triage-fallback`. Already-decided
+fingerprints in the ledger are not re-triaged. Tests run with the scripted model.

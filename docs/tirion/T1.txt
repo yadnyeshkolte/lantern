@@ -1,0 +1,9 @@
+Read AGENTS.md and docs/DESIGN.md first. Plan, then build.
+Create `src/config.js` (load `.env` with `process.loadEnvFile` if present, export a frozen config
+object with defaults for every variable in `.env.example`), `src/log.js` (`createRunLog(shiftId)`
+appends one JSON line per event to `runs/<shiftId>.jsonl` with ISO timestamp, level, agent, event,
+fingerprint and data, and mirrors a short human line to stdout) and `src/ledger.js` (the ledger from
+DESIGN.md in `state/ledger.json`: `fingerprint(finding)`, `upsertFinding`, `markStep(fp, step, result)`,
+`isStepDone(fp, step)`, `list({status})`. Write atomically with tmp file + rename). Add
+`test/ledger.test.js` proving that a ledger reloaded from disk keeps step state, that fingerprints
+are stable, and that a half-written tmp file never corrupts the ledger. Use only Node built-ins.
