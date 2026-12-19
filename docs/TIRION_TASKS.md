@@ -16,6 +16,16 @@ Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start eac
 
 ---
 
+## [ ] T0: fix the first SonarQube issues (record this for the demo)
+
+> Read AGENTS.md first. SonarQube Cloud reports two open issues on this repo: (1) VULNERABILITY
+> githubactions:S6505 in .github/workflows/ci.yml line 20, where `npm ci` runs without
+> `--ignore-scripts`, so dependency lifecycle scripts can run in CI; (2) CODE_SMELL shell:S7688 in
+> scripts/scan-secrets.sh line 14: use `[[` instead of `[`. Fix both with the smallest change, keep
+> CI working (`npm test` must still pass), and explain each fix in one line.
+
+---
+
 ## [ ] T1: ledger, log, config (the crash-safe spine)
 
 > Read AGENTS.md and docs/DESIGN.md first. Plan, then build.

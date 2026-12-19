@@ -18,10 +18,12 @@ _Last updated: 2026-12-19 (Sat) IST, after Tirion install_
 ## Next
 
 1. Owner: connect a model provider in Tirion (see Blockers).
-2. Owner: finish SonarQube Cloud import for `lantern` and `NodeGoat` (Automatic Analysis),
-   create `SONAR_TOKEN`, put it in `.env`.
-3. Tirion: T1 → T4 from `docs/TIRION_TASKS.md` (Sun Dec 20).
-4. Tirion: T5 → T8 (Mon Dec 21), then **start the 6h+ run Monday night**.
+2. SonarQube Cloud: org `yadnyeshkolte` (free), projects `yadnyeshkolte_lantern` and
+   `yadnyeshkolte_NodeGoat` imported with Automatic Analysis (done 2026-12-19). Owner: put a
+   personal token in `.env` as `SONAR_TOKEN` (file exists, mode 600).
+3. Tirion: T0 first (fix the 2 open Sonar issues: S6505 in ci.yml, S7688 in scan-secrets.sh) and record it.
+4. Tirion: T1 → T4 from `docs/TIRION_TASKS.md` (Sun Dec 20).
+5. Tirion: T5 → T8 (Mon Dec 21), then **start the 6h+ run Monday night**.
 
 ## Later decisions
 
