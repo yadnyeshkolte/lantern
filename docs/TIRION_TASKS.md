@@ -72,8 +72,9 @@ Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start eac
 > Create `src/agents/gatekeeper.js`: run the target's tests if present, push the branch, then
 > poll SonarQube Cloud `/api/qualitygates/project_status?projectKey=<key>&branch=lantern/<fp8>`
 > (or `pullRequest=` once a draft PR exists) until OK/ERROR or a 20-minute timeout. Green →
-> open the PR with `gh pr create` **only if `gh pr list --head lantern/<fp8>` is empty**; record
-> the URL. Red → collect the new Sonar issues on that branch and return them so the workflow
+> open the PR with `gh pr create --repo $TARGET_REPO --base $TARGET_BRANCH` **only if
+> `gh pr list --repo $TARGET_REPO --head lantern/<fp8>` is empty**; record the URL. Every gh call
+> passes `--repo $TARGET_REPO` explicitly, because targets are forks and gh may otherwise pick the upstream parent. Red → collect the new Sonar issues on that branch and return them so the workflow
 > sends them back to the Fixer (max 2 retries), then mark `gave-up` with the reason. Never merge.
 
 ## [ ] T6: per-finding Omega workflow with checkpoints
@@ -102,7 +103,8 @@ Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start eac
 
 > Read AGENTS.md and docs/DESIGN.md first. Plan, then build.
 > Create `src/shift.js` with args `--hours <n>` (default 7), `--target <owner/repo>` (default
-> `TARGET_REPO`), `--once`. It clones or updates the target in `state/targets/`, then loops: Scout →
+> `TARGET_REPO`), `--once`. It clones or updates the target in `state/targets/` and runs `gh repo set-default $TARGET_REPO`
+> there (targets are forks; PRs must never go upstream), then loops: Scout →
 > Triage → for each auto-fix finding `runOrResume` (sequentially, capped by
 > `MAX_TIRION_RUNS_PER_SHIFT`) → sleep until the next 30-minute patrol, with a heartbeat log line
 > every 5 minutes. On SIGINT/SIGTERM it finishes writing state and exits. The Night Clerk runs at
@@ -113,5 +115,7 @@ Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start eac
 
 > Read AGENTS.md and docs/DESIGN.md first. Plan, then build.
 > Add `npm run demo:plug` (starts a shift, kills it with SIGKILL during a fix, restarts it and prints
-> the skip/resume lines), a `docs/RUNBOOK.md`, and make sure the SonarQube gate is green on `main`
-> with real coverage from `node --test --experimental-test-coverage --test-reporter=lcov`.
+> the skip/resume lines) and a `docs/RUNBOOK.md`, and make sure the SonarQube gate is green on `main`.
+> Also add an `npm run coverage` script (`node --test --experimental-test-coverage --test-reporter=lcov
+> --test-reporter-destination=coverage/lcov.info`). Note: SonarQube Cloud Automatic Analysis does not
+> import coverage; that needs CI-based analysis (see docs/STATUS.md).

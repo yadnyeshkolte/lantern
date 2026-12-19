@@ -23,6 +23,12 @@ _Last updated: 2026-12-19 (Sat) IST_
 3. Tirion: T1 → T4 from `docs/TIRION_TASKS.md` (Sun Dec 20).
 4. Tirion: T5 → T8 (Mon Dec 21), then **start the 6h+ run Monday night**.
 
+## Later decisions
+
+- Coverage in SonarQube: Automatic Analysis does not import lcov. To show coverage, switch to
+  CI-based analysis (SonarCloud GitHub Action + `SONAR_TOKEN` repo secret, Automatic Analysis
+  off). Check Sonar's docs before switching.
+
 ## Blockers
 
 - **Tirion not installed yet**: the installer needs the owner's approval to run:

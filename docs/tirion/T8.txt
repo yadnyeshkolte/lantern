@@ -1,6 +1,7 @@
 Read AGENTS.md and docs/DESIGN.md first. Plan, then build.
 Create `src/shift.js` with args `--hours <n>` (default 7), `--target <owner/repo>` (default
-`TARGET_REPO`), `--once`. It clones or updates the target in `state/targets/`, then loops: Scout →
+`TARGET_REPO`), `--once`. It clones or updates the target in `state/targets/` and runs `gh repo set-default $TARGET_REPO`
+there (targets are forks; PRs must never go upstream), then loops: Scout →
 Triage → for each auto-fix finding `runOrResume` (sequentially, capped by
 `MAX_TIRION_RUNS_PER_SHIFT`) → sleep until the next 30-minute patrol, with a heartbeat log line
 every 5 minutes. On SIGINT/SIGTERM it finishes writing state and exits. The Night Clerk runs at

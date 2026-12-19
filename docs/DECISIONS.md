@@ -2,6 +2,12 @@
 
 Short records of choices that aren't obvious from the code. Newest first.
 
+## 2026-12-19: every gh call names the target repo explicitly
+Targets are forks. In a fork's clone, `gh pr create` can resolve to the upstream parent
+(OWASP/NodeGoat), and an unattended night could then open PRs on someone else's project. So every
+gh call passes `--repo $TARGET_REPO` (and `--base $TARGET_BRANCH` for PRs), and the clone runs
+`gh repo set-default $TARGET_REPO`.
+
 ## 2026-12-19: ClamAV is optional, not core
 ClamAV matches virus signatures in files. On a source repo it almost never fires, and it gives
 Tirion nothing to fix, which earns no "work together" points. Supply-chain malware is covered by

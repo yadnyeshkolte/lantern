@@ -32,7 +32,11 @@ Design: `docs/DESIGN.md`.
    `ToolRegistry`, `toolStep`, `agentStep`, `inputStep`, `outputStep`, `tool`,
    `CommandSubagentRunner`, `LocalSandbox`, `createShellSubagentProfile`) is in the root.
 5. **Lantern never merges a PR** and never pushes to a target's default branch. It
-   opens PRs on its own `lantern/*` branches only.
+   opens PRs on its own `lantern/*` branches only. Targets are forks, so **every**
+   `gh pr create` / `gh pr list` / `gh issue` call must pass
+   `--repo "$TARGET_REPO" --base "$TARGET_BRANCH"` (for example
+   `--repo yadnyeshkolte/NodeGoat --base master`). Without it, gh in a fork's clone can
+   target the upstream parent (OWASP). The clone step also runs `gh repo set-default "$TARGET_REPO"`.
 6. **Scan only repos the owner controls**: `yadnyeshkolte/NodeGoat` (fork) and
    `yadnyeshkolte/json-pretty`. Never open PRs or issues on upstream projects (OWASP
    etc.). No active attacks on any running system: static analysis, dependency
