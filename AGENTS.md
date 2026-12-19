@@ -19,8 +19,10 @@ Design: `docs/DESIGN.md`.
    isn't the main build tool. Other agents may do setup, docs, review, debugging and
    ops. They don't write `src/` features. Queue feature work in `docs/TIRION_TASKS.md`.
 2. **No AI attribution in git or GitHub.** No `Co-Authored-By` trailers, no
-   "Generated with …" lines in commits, PRs, issues or the README. The author is
-   always `Yadnyesh Kolte <yadnyeshkolte@gmail.com>`. Check before every push:
+   "Generated with …" lines in commits, PRs or issues. The author is always
+   `Yadnyesh Kolte <yadnyeshkolte@gmail.com>`. The only exception is the owner-approved
+   last line of README.md ("Built with help from Claude."). Keep it as is; add no other credit lines.
+   The README describes Lantern as a normal project: no hackathon mentions there. Check before every push:
    `git log --format='%an %ae%n%B' | grep -iE 'co-authored|claude|anthropic|generated with'`
    must print nothing.
 3. **Omega packages come only from `@future-agi/*`** (`omega-core`, `omega-sdk`,

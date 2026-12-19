@@ -27,6 +27,9 @@ _Last updated: 2026-12-19 (Sat) IST, after Tirion install_
 
 ## Later decisions
 
+- README tools credit: decided 2026-12-19. README is a normal project page (no hackathon mentions)
+  and ends with one line, "Built with help from Claude." Commits and PRs still carry no co-author.
+
 - Coverage in SonarQube: Automatic Analysis does not import lcov. To show coverage, switch to
   CI-based analysis (SonarCloud GitHub Action + `SONAR_TOKEN` repo secret, Automatic Analysis
   off). Check Sonar's docs before switching.
@@ -42,5 +45,3 @@ _Last updated: 2026-12-19 (Sat) IST, after Tirion install_
   optionally for Omega's Triage/Clerk steps (they fall back to scripted rules without one).
   Options: an API key (OpenAI/Anthropic/OpenRouter/Gemini), ChatGPT or GitHub Copilot sign-in
   inside Tirion, or Ollama (CPU only here: 14 cores, 22 GB RAM, no GPU, so slow).
-- **Open decision**: the hackathon asks for other AI tools to be listed in the README. The
-  owner's rule is no AI attribution in repos. The owner decides before submission.
