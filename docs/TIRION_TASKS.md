@@ -312,7 +312,7 @@ Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start eac
 >   shows it; a second publish edits the same issue (fake exec); Discord skipped when unset; bad model
 >   output falls back to the template. Run npm test at the end.
 
-## [ ] T7b: fix six problems from a dry run of the morning report (record this)
+## [x] T7b: fix six problems from a dry run of the morning report (record this)
 
 > Read AGENTS.md first. A dry run of the Night Clerk on today's real NodeGoat ledger (398 findings,
 > 1 PR) showed six problems. Fix them with small changes and extend test/clerk.test.js:

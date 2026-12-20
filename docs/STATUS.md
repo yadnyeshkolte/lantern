@@ -2,9 +2,11 @@
 
 Keep this short and current. Any agent: read first, update before you stop.
 
-_Last updated: 2026-12-20 (Sun) IST, after T7 clerk report_
+_Last updated: 2026-12-20 (Sun) IST, after T7b clerk fixes_
 
 ## Done
+
+- ✅ T7b: grouped major-version upgrades, report queued auto-fixes, added ledger-step patrol fallback, fixed empty phrasing shape, injectable clerk logging, and joined report paths. `npm test` passes.
 
 - Repo created (`yadnyeshkolte/lantern`, public), Node ESM project, Omega 1.5.0 packages
   installed (`@future-agi/omega-core|sdk|memory`), Omega CLI 1.5.0 installed globally.

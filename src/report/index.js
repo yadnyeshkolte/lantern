@@ -1,4 +1,5 @@
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -17,7 +18,7 @@ const defaultExec = async (cmd, args) => {
 };
 const defaultReportsDir = fileURLToPath(new URL('../../reports/', import.meta.url));
 
-export async function writeMorningReport({ shiftId, startedAt, endedAt, publish = true, exec = defaultExec, fetch: fetchImpl = globalThis.fetch, model, now = new Date(), reportsDir = defaultReportsDir, entries, events } = {}) {
+export async function writeMorningReport({ shiftId, startedAt, endedAt, publish = true, exec = defaultExec, fetch: fetchImpl = globalThis.fetch, model, log = createRunLog(shiftId), now = new Date(), reportsDir = defaultReportsDir, entries, events } = {}) {
   if (!shiftId) throw new Error('shiftId is required');
   const ledger = entries ?? await list();
   const runEvents = events ?? await readEvents(shiftId);
@@ -25,16 +26,24 @@ export async function writeMorningReport({ shiftId, startedAt, endedAt, publish 
   const shiftEnd = endedAt ?? inferBoundary(runEvents, ledger, 'end') ?? now;
   const included = ledger.filter((entry) => inShift(entry, runEvents, shiftStart, shiftEnd));
   const relevantEvents = runEvents.filter((event) => ['fix', 'gate', 'scanner-error'].includes(event.event));
-  const templates = relevantEvents.map((event) => templateEvent(event, new Map(included.map((entry) => [entry.fingerprint, entry]))));
+  const byFp = new Map(included.map((entry) => [entry.fingerprint, entry]));
+  let templates = relevantEvents.map((event) => templateEvent(event, byFp));
+  if (!templates.length) {
+    templates = included.flatMap((entry) => ['fix', 'gate'].flatMap((name) => {
+      const step = entry.steps?.[name];
+      if (!step?.result || !step.completedAt) return [];
+      return [templateEvent({ event: name, timestamp: step.completedAt, fingerprint: entry.fingerprint, data: step.result }, byFp)];
+    }));
+  }
   const phrased = await phraseLines(templates, model);
   if (phrased.fallback) {
-    await createRunLog(shiftId)({ event: 'clerk-fallback', agent: 'clerk', data: { reason: 'invalid patrol-log model output' } });
+    await log({ event: 'clerk-fallback', agent: 'clerk', data: { reason: 'invalid patrol-log model output' } });
   }
   const sections = buildSections({ shiftId, startedAt: shiftStart, endedAt: shiftEnd, entries: included, events: relevantEvents, patrolLines: phrased.lines });
   const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
   await mkdir(reportsDir, { recursive: true });
-  const markdownPath = `${reportsDir}/${date}.md`;
-  const htmlPath = `${reportsDir}/${date}.html`;
+  const markdownPath = join(reportsDir, `${date}.md`);
+  const htmlPath = join(reportsDir, `${date}.html`);
   await writeFile(markdownPath, renderMarkdown(sections), 'utf8');
   await writeFile(htmlPath, renderHtml(sections), 'utf8');
   let issueUrl;
@@ -69,7 +78,7 @@ function inferBoundary(events, entries, side) {
   return new Date(side === 'start' ? Math.min(...values) : Math.max(...values));
 }
 async function phraseLines(lines, model) {
-  if (!lines.length) return [];
+  if (!lines.length) return { lines: [], fallback: false };
   const selected = model ?? (process.env.OMEGA_LIVE_MODEL ? createLiveModel(process.env.OMEGA_LIVE_MODEL) : functionModel({ id: 'clerk-template', respond: (request) => request.messages.at(-1).content }));
   try {
     const runtime = new OmegaRuntime();

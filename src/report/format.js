@@ -8,16 +8,17 @@ export function buildSections({ shiftId, startedAt, endedAt, entries, events, pa
   const needs = entries.filter((entry) => getDecision(entry)?.decision === 'needs-human');
   const failed = entries.filter(isFailed);
   const skipped = entries.filter((entry) => getDecision(entry)?.decision === 'skip');
+  const queued = entries.filter((entry) => getDecision(entry)?.decision === 'auto-fix' && !entry.steps?.fix?.result);
   const groups = groupNeeds(needs);
   const duration = durationText(startedAt, endedAt);
-  const summary = `${fixed.length} fix${fixed.length === 1 ? '' : 'es'} ready (Sonar gate green ✅), ${needs.length} need${needs.length === 1 ? 's' : ''} you.`;
+  const summary = `${fixed.length} fix${fixed.length === 1 ? '' : 'es'} ready (Sonar gate green ✅), ${needs.length} need${needs.length === 1 ? 's' : ''} you, ${queued.length} queued for the next shift.`;
   const header = `🏮 Lantern: shift handover, ${formatTime(endedAt ?? new Date())} IST\n${summary}`;
   const patrol = lines.length ? lines.join('\n') : 'No patrol events recorded.';
   const fixedText = fixed.length ? fixed.map((entry) => `- ${titleOf(entry)} — ${entry.file ?? 'unknown'}:${getLine(entry)} — ${getGate(entry).url ?? `PR #${getGate(entry).number ?? 'unknown'}`} — SonarQube gate: passed`).join('\n') : 'No fixes passed the SonarQube gate tonight.';
   const needsText = formatNeeds(groups, false);
   const failedText = failed.length ? failed.map((entry) => `- ${titleOf(entry)} — ${failureReason(entry)}`).join('\n') : 'No failures tonight.';
-  const stats = `Patrolled ${duration} · ${entries.length} findings · ${fixed.length} fixed · ${needs.length} for you · ${failed.length} failed · ${skipped.length} skipped`;
-  return { shiftId, header, summary, patrol, fixedText, needsText, failedText, stats, fixed, needs, failed, skipped, groups, lines };
+  const stats = `Patrolled ${duration} · ${entries.length} findings · ${fixed.length} fixed · ${needs.length} for you · ${failed.length} failed · ${skipped.length} skipped · ${queued.length} queued for the next shift`;
+  return { shiftId, header, summary, patrol, fixedText, needsText, failedText, stats, fixed, needs, failed, skipped, queued, groups, lines };
 }
 
 export function renderMarkdown(section) {
@@ -50,7 +51,10 @@ export function templateEvent(event, byFp) {
 export function needLine(entry) {
   if (entry.tool === 'gitleaks') return `Leaked secret (${entry.ruleId ?? 'gitleaks'}): ${entry.file ?? 'unknown'}:${getLine(entry)} — the key is BURNED, rotate it.`;
   if (/^MAL-/i.test(String(entry.ruleId ?? '')) || String(entry.severity).toUpperCase() === 'MALICIOUS') return `${entry.ruleId ?? 'Malicious package'} ${entry.package ?? titleOf(entry)} — remove it, do not bump.`;
-  if (/major-version/i.test(getDecision(entry)?.reason ?? '')) return `${entry.package ?? titleOf(entry)} — ${entry.vulnerabilityCount ?? entry.count ?? 1} vulnerabilities (major-version upgrade requires human review).`;
+  if (/major-version/i.test(getDecision(entry)?.reason ?? '')) {
+    const count = entry.vulnerabilityCount ?? entry.count ?? 1;
+    return `${entry.package ?? titleOf(entry)} — ${count} ${count === 1 ? 'vulnerability' : 'vulnerabilities'} (major-version upgrade requires human review).`;
+  }
   return `${titleOf(entry)} — ${entry.file ?? (entry.package ?? 'unknown')}:${getLine(entry)}`;
 }
 
@@ -70,6 +74,14 @@ function groupNeeds(entries) {
     else if (getDecision(entry)?.reason && /major-version/i.test(getDecision(entry).reason)) groups['Major-version upgrades'].push(entry);
     else groups.Other.push(entry);
   }
+  const majors = new Map();
+  for (const entry of groups['Major-version upgrades']) {
+    const name = entry.package ?? titleOf(entry);
+    const current = majors.get(name) ?? { ...entry, vulnerabilityCount: 0 };
+    current.vulnerabilityCount += Number(entry.vulnerabilityCount ?? entry.count ?? 1);
+    majors.set(name, current);
+  }
+  groups['Major-version upgrades'] = [...majors.values()].sort((a, b) => b.vulnerabilityCount - a.vulnerabilityCount || String(a.package ?? titleOf(a)).localeCompare(String(b.package ?? titleOf(b))));
   return groups;
 }
 function failureReason(entry) {

@@ -25,6 +25,7 @@ test('writes both report formats, escapes HTML and redacts secret values', async
   const md = await readFile(result.markdownPath, 'utf8');
   const html = await readFile(result.htmlPath, 'utf8');
   assert.match(md, /## ❌ Failed/); assert.match(md, /BURNED, rotate it/); assert.doesNotMatch(md, /DO_NOT_LEAK_123/);
+  assert.match(md, /1 queued for the next shift/);
   assert.match(html, /&lt;script&gt;/); assert.doesNotMatch(html, /<script>/); assert.doesNotMatch(html, /DO_NOT_LEAK_123/);
 }));
 
@@ -38,7 +39,24 @@ test('failed section is present without failures; repeated publish edits the sam
   const md = await readFile(join(reportsDir, '2026-12-20.md'), 'utf8'); assert.match(md, /No failures tonight/);
 }));
 
+test('major upgrades are grouped and ledger steps supply patrol lines when events are absent', async () => temp(async (reportsDir) => {
+  const entries = [
+    { fingerprint: 'a1', package: 'brace-expansion', title: 'brace', steps: { triage: { result: { decision: 'needs-human', reason: 'major-version upgrade' } }, fix: { result: { status: 'failed' }, completedAt: '2026-12-20T05:00:00Z' } } },
+    { fingerprint: 'a2', package: 'brace-expansion', title: 'brace', steps: { triage: { result: { decision: 'needs-human', reason: 'major-version upgrade' } }, gate: { result: { status: 'blocked' }, completedAt: '2026-12-20T06:00:00Z' } } },
+    { fingerprint: 'b1', package: 'other', title: 'other', steps: { triage: { result: { decision: 'needs-human', reason: 'major-version upgrade' }, completedAt: '2026-12-20T07:00:00Z' } } },
+  ];
+  const result = await writeMorningReport({ shiftId: 'ledger', startedAt: start, endedAt: end, reportsDir, entries, events: [], publish: false });
+  const md = await readFile(result.markdownPath, 'utf8');
+  assert.match(md, /brace-expansion — 2 vulnerabilities/);
+  assert.match(md, /other — 1 vulnerability/);
+  assert.equal((md.match(/brace-expansion —/g) ?? []).length, 1);
+  assert.match(md, /10:30  brace in the codebase/);
+  assert.match(md, /11:30  brace in the codebase/);
+}));
+
 test('invalid model output falls back to the template', async () => temp(async (reportsDir) => {
-  const result = await writeMorningReport({ shiftId: 's3', startedAt: start, endedAt: end, reportsDir, entries: fixture(), events: [{ timestamp: start, event: 'gate', fingerprint: 'fixed', data: { status: 'opened', url: 'https://example.test/pr/2' } }], model: functionModel({ id: 'bad-clerk', respond: () => '["changed https://bad.test"]' }), publish: false });
+  const logged = [];
+  const result = await writeMorningReport({ shiftId: 's3', startedAt: start, endedAt: end, reportsDir, entries: fixture(), events: [{ timestamp: start, event: 'gate', fingerprint: 'fixed', data: { status: 'opened', url: 'https://example.test/pr/2' } }], model: functionModel({ id: 'bad-clerk', respond: () => '["changed https://bad.test"]' }), log: async (event) => logged.push(event), publish: false });
+  assert.equal(logged.length, 1);
   const md = await readFile(result.markdownPath, 'utf8'); assert.match(md, /https:\/\/example\.test\/pr\/2/);
 }));
