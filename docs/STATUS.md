@@ -42,18 +42,16 @@ _Last updated: 2026-12-19 (Sat) IST, after Tirion install_
   (`~/.tirion/workspaces/lantern-*/config/local-settings.toml`, profile `codex-luna`), so plain
   `tirion --prompt ...` in `~/lantern` uses it. For a harder task, add
   `--build-provider-profile openai_codex --build-base-model gpt-6.2-sol`.
-- Backups: GitHub Copilot (free plan; only `gpt-4.1` works there, the default `mai-code-2-flash`
-  is rejected) and `claude_code` (the owner's Claude Pro via Claude Code; shares limits with
-  the owner's own Claude use).
+- Every Tirion role (build, plan, ask, orchestrate, freehand, utility) is pinned to `codex-luna` in
+  the workspace-local settings. Backup: GitHub Copilot (free plan; only `gpt-4.1` works there):
+  `--build-provider-profile github_copilot --build-base-model gpt-4.1`.
+- **Never use the `claude_code` provider** (the owner's Claude Code is kept for other work). Only
+  ChatGPT/Codex and Copilot run Tirion.
 
 ## Blockers
 
-- **Tirion's sandbox fails to start, so every sandboxed command fails** (T0's `npm test` included):
-  `bwrap: Can't mkdir parents for /run/containerd/containerd.sock: Permission denied`. Cause:
-  Tirion masks container sockets, and bubblewrap cannot bind over a file whose parent folder is
-  not listable (`/run/containerd` is `drwx--x--x root`). Reproduced outside Tirion with
-  `bwrap --unshare-user --ro-bind / / --dev /dev --ro-bind /dev/null /run/containerd/containerd.sock true`.
-  Fix (owner runs it, needs sudo): `sudo chmod 755 /run/containerd`; it resets on reboot or
-  containerd restart, so make it stick with a containerd systemd drop-in once it is confirmed.
-  Check with `tirion doctor | grep "sandbox · start"`. Needed before T4/T5 (Fixer runs tests).
-
+- None open. Fixed 2026-12-20: Tirion's sandbox failed to start (`bwrap: Can't mkdir parents for
+  /run/containerd/containerd.sock`), because bubblewrap cannot mask a file whose parent folder is
+  not listable. The owner made `/run/containerd` 755 and added a containerd systemd drop-in
+  (`/etc/systemd/system/containerd.service.d/tirion-sandbox.conf`) so it stays that way after
+  reboots. `tirion doctor` now shows "sandbox · start ok", and Tirion ran `npm test` (exit 0).
