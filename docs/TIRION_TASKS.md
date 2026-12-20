@@ -370,6 +370,9 @@ Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start eac
 
 ## Backlog from review
 
+- (T7 still) HTML report: make PR and file links clickable; the <details> label says "Show all 39
+  findings" for the package list, say "packages".
+
 - (T5 live run) The PR body says "This draft needs a human review" even after the gate turns it
   ready; say "SonarQube quality gate: passed" and "needs a human review" instead.
 
