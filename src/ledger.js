@@ -1,0 +1,69 @@
+import { createHash } from 'node:crypto';
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+
+const ledgerPath = join('state', 'ledger.json');
+
+export function fingerprint(finding) {
+  const key = ['tool', 'ruleId', 'file', 'normalizedLine', 'package@version']
+    .map((field) => {
+      if (field === 'package@version') {
+        return finding.package && finding.version ? `${finding.package}@${finding.version}` : '';
+      }
+      return finding[field] ?? '';
+    })
+    .join('|');
+  return createHash('sha256').update(key).digest('hex').slice(0, 16);
+}
+
+async function readLedger() {
+  try {
+    const parsed = JSON.parse(await readFile(ledgerPath, 'utf8'));
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch (error) {
+    if (error.code === 'ENOENT') return {};
+    throw error;
+  }
+}
+
+async function writeLedger(ledger) {
+  await mkdir(dirname(ledgerPath), { recursive: true });
+  const temporary = `${ledgerPath}.tmp`;
+  await writeFile(temporary, `${JSON.stringify(ledger, null, 2)}\n`, 'utf8');
+  await rename(temporary, ledgerPath);
+}
+
+export async function upsertFinding(finding) {
+  const fp = finding.fingerprint || fingerprint(finding);
+  const ledger = await readLedger();
+  const previous = ledger[fp] || {};
+  ledger[fp] = {
+    ...previous,
+    ...finding,
+    fingerprint: fp,
+    steps: previous.steps || finding.steps || {},
+    firstSeen: previous.firstSeen || finding.firstSeen || new Date().toISOString(),
+    lastSeen: new Date().toISOString(),
+  };
+  await writeLedger(ledger);
+  return ledger[fp];
+}
+
+export async function markStep(fp, step, result) {
+  const ledger = await readLedger();
+  if (!ledger[fp]) throw new Error(`Unknown finding: ${fp}`);
+  ledger[fp].steps ??= {};
+  ledger[fp].steps[step] = { done: true, result, completedAt: new Date().toISOString() };
+  await writeLedger(ledger);
+  return ledger[fp].steps[step];
+}
+
+export async function isStepDone(fp, step) {
+  const ledger = await readLedger();
+  return ledger[fp]?.steps?.[step]?.done === true;
+}
+
+export async function list({ status } = {}) {
+  const entries = Object.values(await readLedger());
+  return status === undefined ? entries : entries.filter((finding) => finding.status === status);
+}

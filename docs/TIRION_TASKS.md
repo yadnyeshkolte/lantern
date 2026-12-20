@@ -26,7 +26,7 @@ Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start eac
 
 ---
 
-## [ ] T1: ledger, log, config (the crash-safe spine)
+## [x] T1: ledger, log, config (the crash-safe spine)
 
 > Read AGENTS.md and docs/DESIGN.md first. Plan, then build.
 > Create `src/config.js` (load `.env` with `process.loadEnvFile` if present, export a frozen config
