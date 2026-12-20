@@ -36,20 +36,24 @@ _Last updated: 2026-12-19 (Sat) IST, after Tirion install_
 
 ## Tirion notes
 
-- Copilot plan is **free_limited_copilot**. The default model `mai-code-2-flash` is rejected; use
-  `--build-provider-profile github_copilot --build-base-model gpt-4.1` (works). Free Copilot has a
-  small monthly chat allowance, so watch usage before a 6h run of many Fixer jobs.
-- **Tirion's sandbox blocked `npm test`** (denied write to /run/containerd/containerd.sock). Fix
-  before T4/T5, because the Fixer must run tests: see `permissions.shell_sandbox` in Tirion settings.
+- **Model (2026-12-20):** Tirion in this repo runs **OpenAI Codex `gpt-6-luna`** (lightest ChatGPT
+  plan model, reasoning effort medium) through the owner's ChatGPT sign-in. It is the default for
+  this workspace only, set in Tirion's workspace-local settings
+  (`~/.tirion/workspaces/lantern-*/config/local-settings.toml`, profile `codex-luna`), so plain
+  `tirion --prompt ...` in `~/lantern` uses it. For a harder task, add
+  `--build-provider-profile openai_codex --build-base-model gpt-6.2-sol`.
+- Backups: GitHub Copilot (free plan; only `gpt-4.1` works there, the default `mai-code-2-flash`
+  is rejected) and `claude_code` (the owner's Claude Pro via Claude Code; shares limits with
+  the owner's own Claude use).
 
 ## Blockers
 
-- Tirion 0.5.0.983 is installed (CLI `~/.local/bin/tirion` + Desktop), but `tirion doctor` says
-  **no provider is configured**. Open `tirion` (or the Desktop app) and choose a model. The GitHub
-  Copilot CLI is installed on this machine, so Copilot sign-in may be the quickest route.
-- `tirion doctor` warns: **sandbox did not start** (sandboxed process exited 1). Check this before
-  running headless Fixer jobs; it may need unprivileged user namespaces / bubblewrap.
-- **No model provider on this machine** (no API keys in the env). Needed for Tirion, and
-  optionally for Omega's Triage/Clerk steps (they fall back to scripted rules without one).
-  Options: an API key (OpenAI/Anthropic/OpenRouter/Gemini), ChatGPT or GitHub Copilot sign-in
-  inside Tirion, or Ollama (CPU only here: 14 cores, 22 GB RAM, no GPU, so slow).
+- **Tirion's sandbox fails to start, so every sandboxed command fails** (T0's `npm test` included):
+  `bwrap: Can't mkdir parents for /run/containerd/containerd.sock: Permission denied`. Cause:
+  Tirion masks container sockets, and bubblewrap cannot bind over a file whose parent folder is
+  not listable (`/run/containerd` is `drwx--x--x root`). Reproduced outside Tirion with
+  `bwrap --unshare-user --ro-bind / / --dev /dev --ro-bind /dev/null /run/containerd/containerd.sock true`.
+  Fix (owner runs it, needs sudo): `sudo chmod 755 /run/containerd`; it resets on reboot or
+  containerd restart, so make it stick with a containerd systemd drop-in once it is confirmed.
+  Check with `tirion doctor | grep "sandbox · start"`. Needed before T4/T5 (Fixer runs tests).
+
