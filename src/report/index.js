@@ -92,7 +92,7 @@ async function phraseLines(lines, model) {
     return { lines, fallback: Boolean(model || process.env.OMEGA_LIVE_MODEL) };
   }
 }
-function urlOrPath(line) { return line.match(/https?:\/\/\S+|(?:[\w.-]+\/)+[\w.-]+/)?.[0] ?? ''; }
+function urlOrPath(line) { return line.split(/\s+/).find((token) => /^https?:\/\//.test(token) || token.includes('/')) ?? ''; }
 async function publishIssue({ shiftId, markdownPath, exec, stateDir }) {
   const repo = process.env.REPORT_REPO || defaultConfig.REPORT_REPO;
   const statePath = join(stateDir, `${shiftId}.json`);

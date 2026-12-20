@@ -15,7 +15,7 @@ export function buildSections({ shiftId, startedAt, endedAt, entries, events, pa
   const header = `🏮 Lantern: shift handover, ${formatTime(endedAt ?? new Date())} IST\n${summary}`;
   const patrol = lines.length ? lines.join('\n') : 'No patrol events recorded.';
   const fixedText = fixed.length ? fixed.map((entry) => `- ${titleOf(entry)} — ${entry.file ?? 'unknown'}:${getLine(entry)} — ${getGate(entry).url ?? `PR #${getGate(entry).number ?? 'unknown'}`} — SonarQube gate: passed`).join('\n') : 'No fixes passed the SonarQube gate tonight.';
-  const needsText = formatNeeds(groups, false);
+  const needsText = formatNeeds(groups);
   const failedText = failed.length ? failed.map((entry) => `- ${titleOf(entry)} — ${failureReason(entry)}`).join('\n') : 'No failures tonight.';
   const stats = `Patrolled ${duration} · ${entries.length} findings · ${fixed.length} fixed · ${needs.length} for you · ${failed.length} failed · ${skipped.length} skipped · ${queued.length} queued for the next shift`;
   return { shiftId, header, summary, patrol, fixedText, needsText, failedText, stats, fixed, needs, failed, skipped, queued, groups, lines };

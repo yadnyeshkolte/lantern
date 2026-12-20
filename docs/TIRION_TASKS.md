@@ -347,7 +347,7 @@ Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start eac
 > number), ask for `state` in the --json fields, and save the chosen number to
 > `state/reports/<shiftId>.json` after an edit too, not only after a create. Test it.
 
-## [ ] T7d: SonarQube gate red on Lantern: fix the 2 new issues (record this)
+## [x] T7d: SonarQube gate red on Lantern: fix the 2 new issues (record this)
 
 > Read AGENTS.md first. The SonarQube Cloud quality gate on Lantern turned red after T7 (2 new issues).
 > Fix exactly these, with the smallest change and no behaviour change, then run npm test:
@@ -378,6 +378,9 @@ Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start eac
 > import coverage; that needs CI-based analysis (see docs/STATUS.md).
 
 ## Backlog from review
+
+- (T7d review) `urlOrPath` now keeps trailing punctuation ("research.js."), so a live model that
+  drops the full stop would trip the fallback; strip trailing `.,;:)` from the token.
 
 - (T7 still) HTML report: make PR and file links clickable; the <details> label says "Show all 39
   findings" for the package list, say "packages".
