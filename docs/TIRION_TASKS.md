@@ -347,6 +347,15 @@ Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start eac
 > number), ask for `state` in the --json fields, and save the chosen number to
 > `state/reports/<shiftId>.json` after an edit too, not only after a create. Test it.
 
+## [ ] T7d: SonarQube gate red on Lantern: fix the 2 new issues (record this)
+
+> Read AGENTS.md first. The SonarQube Cloud quality gate on Lantern turned red after T7 (2 new issues).
+> Fix exactly these, with the smallest change and no behaviour change, then run npm test:
+> - src/report/format.js:18  javascript:S930  This function expects 1 argument, but 2 were provided.
+> - src/report/index.js:95  javascript:S8786  Simplify this regular expression to reduce its runtime, as it has super-linear performance due to backtracking.
+> For the regex: replace the path pattern with a non-backtracking approach (e.g. split the line
+> on whitespace and take the first token that is a URL or contains '/'), keeping the current tests green.
+
 ## [ ] T8: the shift loop (6-hour run)
 
 > Read AGENTS.md and docs/DESIGN.md first. Plan, then build.
