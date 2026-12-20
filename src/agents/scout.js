@@ -1,15 +1,10 @@
-import { createHash } from 'node:crypto';
+import { fingerprint } from '../ledger.js';
 import { scanSonar } from '../scanners/sonar.js';
 import { scanOsv } from '../scanners/osv.js';
 import { scanGitleaks } from '../scanners/gitleaks.js';
 
-export function findingFingerprint(finding) {
-  const key = [finding.tool, finding.ruleId, finding.file, finding.line ?? '', finding.package && finding.version ? `${finding.package}@${finding.version}` : ''].join('|');
-  return createHash('sha256').update(key).digest('hex').slice(0, 16);
-}
-
 function normalizeSonar(item) {
-  return { tool: 'sonar', ruleId: item.rule ?? (item.sonarKind === 'hotspot' ? `hotspot:${item.key}` : 'unknown'), severity: item.severity ?? item.vulnerabilityProbability ?? 'UNKNOWN', title: item.message ?? item.ruleName ?? 'Security hotspot', file: item.component ?? item.project ?? null, line: Number.isFinite(item.line) ? item.line : null, package: null, version: null, fixedVersion: null, url: item.url ?? null };
+  return { tool: 'sonar', ruleId: item.rule ?? (item.sonarKind === 'hotspot' ? `hotspot:${item.key}` : 'unknown'), severity: item.severity ?? item.vulnerabilityProbability ?? 'UNKNOWN', title: item.message ?? item.ruleName ?? 'Security hotspot', file: (item.component ?? item.project ?? null)?.replace(/^.*?:/, ''), line: Number.isFinite(item.line) ? item.line : null, package: null, version: null, fixedVersion: null, url: item.url ?? null };
 }
 
 export async function scout({ projectKey, directory, log = async () => {}, scanners = {} }) {
@@ -27,7 +22,7 @@ export async function scout({ projectKey, directory, log = async () => {}, scann
   }));
   const findings = results.flatMap(({ tool, findings: items }) => items.map((item) => {
     const normalized = tool === 'sonar' ? normalizeSonar(item) : item;
-    return { ...normalized, fingerprint: findingFingerprint(normalized) };
+    return { ...normalized, fingerprint: fingerprint({ ...normalized, normalizedLine: normalized.line }) };
   }));
   return findings;
 }

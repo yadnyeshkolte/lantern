@@ -52,7 +52,7 @@ Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start eac
 > becomes a `scanner-error` event in the run log, not a crash. Tests use recorded JSON fixtures in
 > `test/fixtures/`, no network.
 
-## [ ] T2b: fix the Scout bugs found in review (record this)
+## [x] T2b: fix the Scout bugs found in review (record this)
 
 > Read AGENTS.md first. Review of T2 against a real NodeGoat scan found three bugs. Fix them with the
 > smallest change and add a test for each, using only the fixtures in test/fixtures/ (no network):

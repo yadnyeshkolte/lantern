@@ -2,7 +2,7 @@
 
 Keep this short and current. Any agent: read first, update before you stop.
 
-_Last updated: 2026-12-20 (Sun) IST, after T1_
+_Last updated: 2026-12-20 (Sun) IST, after T2b_
 
 ## Done
 
@@ -18,7 +18,9 @@ _Last updated: 2026-12-20 (Sun) IST, after T1_
   `test/ledger.test.js` (passes).
 - ✅ T2 done by Tirion (gpt-6-luna, ~90 s): Sonar/osv/gitleaks scanners + Scout, 4 fixture tests.
   Live run on NodeGoat: 25 Sonar + 512 osv + 5 gitleaks findings in 6.5 s, no secret values kept.
-  Review found 3 bugs (osv alias duplicates, Sonar file prefix, two fingerprint functions) → T2b.
+  Review found 3 bugs; ✅ T2b (Tirion, recorded) fixed them: one osv finding per vulnerability with
+  `aliases`, repo-relative file paths, Scout uses the ledger fingerprint. Live NodeGoat re-run:
+  25 Sonar + 368 osv (= osv-scanner total) + 5 gitleaks, 398 unique fingerprints.
 - Videos and their analysis live in `~/Videos/lantern/` (`CLIPS.md` index, `clips/`, `analysis/`).
 
 ## Next

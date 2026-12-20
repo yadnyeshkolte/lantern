@@ -5,14 +5,21 @@ import { scanOsv } from '../src/scanners/osv.js';
 import { scanGitleaks } from '../src/scanners/gitleaks.js';
 import { scanSonar } from '../src/scanners/sonar.js';
 import { scout } from '../src/agents/scout.js';
+import { fingerprint } from '../src/ledger.js';
 
 const fixture = async (name) => readFile(new URL(`./fixtures/${name}`, import.meta.url), 'utf8');
 
-test('OSV fixture extracts vulnerabilities and marks MAL ids malicious', async () => {
-  const stdout = await fixture('osv-nodegoat.json');
-  const findings = await scanOsv('.', { runner: async () => ({ stdout }) });
-  assert.ok(findings.some((finding) => finding.ruleId === 'MAL-2023-462' && finding.severity === 'MALICIOUS'));
-  assert.ok(findings.some((finding) => finding.package === 'fsevents' && finding.fixedVersion === '1.2.11'));
+test('OSV fixture emits one finding per vulnerability id with aliases and repo-relative file', async () => {
+  const report = JSON.parse(await fixture('osv-nodegoat.json'));
+  report.results[0].source.path = '/src/package-lock.json';
+  const findings = await scanOsv('.', { runner: async () => ({ stdout: JSON.stringify(report) }) });
+  const malicious = findings.filter((finding) => finding.ruleId === 'MAL-2023-462');
+  assert.equal(malicious.length, 1);
+  assert.equal(malicious[0].severity, 'MALICIOUS');
+  assert.deepEqual(malicious[0].aliases, ['GHSA-xv2f-5jw4-v95m']);
+  assert.equal(malicious[0].file, 'package-lock.json');
+  assert.equal(findings.filter((finding) => finding.ruleId === 'GHSA-8r6j-v8pm-fqw3').length, 1);
+  assert.equal(findings.find((finding) => finding.ruleId === 'GHSA-8r6j-v8pm-fqw3').severity, '9.8');
 });
 
 test('gitleaks fixture never returns secret-bearing properties or values', async () => {
@@ -33,6 +40,9 @@ test('Sonar API requests both endpoints with bearer auth and paginates', async (
     return { ok: true, json: async () => ({ issues: items, hotspots: items, paging: { pageIndex: page, pageSize: 1, total: page === 1 ? 2 : 1 } }) };
   } });
   assert.equal(findings.length, 2);
+  const normalized = await scout({ projectKey: 'org_project', directory: '.', scanners: { sonar: async () => [{ rule: 'S123', component: 'yadnyeshkolte_NodeGoat:app/routes/x.js', line: 12 }], osv: async () => [], gitleaks: async () => [] } });
+  assert.equal(normalized[0].file, 'app/routes/x.js');
+  assert.equal(normalized[0].fingerprint, fingerprint({ ...normalized[0], normalizedLine: 12 }));
   assert.equal(calls.length, 4);
   assert.ok(calls.every(({ options }) => options.headers.authorization === 'Bearer token'));
   assert.ok(calls.some(({ url }) => url.includes('/api/hotspots/search?')));
