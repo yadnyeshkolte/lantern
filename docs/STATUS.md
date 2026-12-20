@@ -2,7 +2,7 @@
 
 Keep this short and current. Any agent: read first, update before you stop.
 
-_Last updated: 2026-12-20 (Sun) IST, after T3_
+_Last updated: 2026-12-20 (Sun) IST, after T4_
 
 ## Done
 
@@ -34,7 +34,7 @@ _Last updated: 2026-12-20 (Sun) IST, after T3_
    `yadnyeshkolte_NodeGoat` imported with Automatic Analysis (done 2026-12-19). Owner: put a
    personal token in `.env` as `SONAR_TOKEN` (file exists, mode 600).
 3. ✅ T0 done by Tirion (gpt-4.1 via Copilot): fixed S6505 + S7688. Recording: ~/Videos/lantern-tirion-T0-sonar-fix.mp4.
-4. Tirion: T4 from `docs/TIRION_TASKS.md` (Sun Dec 20).
+4. ✅ T4 done: Fixer worktrees, Tirion invocation, commits, ledger outcomes, and fake-CLI tests; `npm test` passes.
 5. Tirion: T5 → T8 (Mon Dec 21), then **start the 6h+ run Monday night**.
 
 ## Later decisions

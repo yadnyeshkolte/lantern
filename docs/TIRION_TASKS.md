@@ -95,7 +95,7 @@ Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start eac
 > decision with the ledger's `markStep(fp, 'triage', {decision, reason})` and skip
 > fingerprints where `isStepDone(fp, 'triage')` is already true. Run npm test at the end.
 
-## [ ] T4: Fixer (Tirion as an Omega CLI subagent)
+## [x] T4: Fixer (Tirion as an Omega CLI subagent)
 
 > Read AGENTS.md and docs/DESIGN.md first. Plan, then build.
 > Create `src/agents/fixer.js`. For one auto-fix finding: create or reuse a git worktree at
