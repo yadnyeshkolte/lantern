@@ -3,20 +3,24 @@ import { AgentWorkflowRunner, OmegaRuntime, defineTool } from '@future-agi/omega
 const severity = { BLOCKER: 0, CRITICAL: 1, MAJOR: 2 };
 
 export async function runPatrol({ directory, projectKey, log = async () => {}, scout, triage }) {
-  let findings;
-  let decisions;
-  let queue;
+  let findings = [];
+  let decisions = [];
+  let queue = [];
+  const ranSteps = new Set();
   const runtime = new OmegaRuntime();
   const steps = [
     ['scout', async () => {
+      ranSteps.add('scout');
       findings = await scout({ projectKey, directory, log });
       return findings;
     }],
     ['triage', async () => {
+      ranSteps.add('triage');
       decisions = await triage(findings, { log });
       return decisions;
     }],
     ['queue', async () => {
+      ranSteps.add('queue');
       const decisionMap = new Map(decisions.map((item) => [item.fingerprint, item]));
       const eligible = findings.filter((finding) => decisionMap.get(finding.fingerprint)?.decision === 'auto-fix');
       const sonar = eligible.filter((finding) => finding.tool === 'sonar')
@@ -52,8 +56,8 @@ export async function runPatrol({ directory, projectKey, log = async () => {}, s
   };
   const runner = new AgentWorkflowRunner({ runtime });
   const result = await runner.run(workflow, { input: {} });
-  for (const [name, value] of [['findings', findings], ['decisions', decisions], ['queue', queue]]) {
-    if (value === undefined) {
+  for (const name of ['scout', 'triage', 'queue']) {
+    if (!ranSteps.has(name)) {
       const status = result?.status === undefined ? '' : ` (workflow status: ${result.status})`;
       throw new Error(`Patrol workflow step '${name}' did not run${status}`);
     }

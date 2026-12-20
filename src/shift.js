@@ -69,7 +69,9 @@ export async function runShift(options = {}) {
           await exec('git', ['-C', dir, 'merge', '--ff-only', `origin/${config.TARGET_BRANCH}`]);
           await exec('gh', ['repo', 'set-default', target], { cwd: dir });
         }
-        ({ findings, queue } = await runPatrol({ directory: dir, projectKey: config.SONAR_TARGET_PROJECT_KEY, log, scout, triage }));
+        const result = await runPatrol({ directory: dir, projectKey: config.SONAR_TARGET_PROJECT_KEY, log, scout, triage });
+        findings = result.findings ?? [];
+        queue = result.queue ?? [];
         await log({ event: 'patrol', data: { findings: findings.length, queue: queue.length, workflow: 'lantern-patrol' } });
         patrolErrorStreak = 0;
       } catch (error) {

@@ -59,7 +59,7 @@ test('shift continues after a patrol error and fixes the next patrol queue', asy
       runOrResume: async (f) => fixed.push(f.fingerprint), clerk: async () => {},
       sleep: async () => { instant = new Date('2026-12-20T21:00:00Z'); }, log: async (event) => events.push(event) });
     assert.equal(events.filter((event) => event.event === 'patrol-error').length, 1);
-    assert.match(events.find((event) => event.event === 'patrol-error').data.message, /^Patrol workflow step 'findings' did not run/);
+    assert.match(events.find((event) => event.event === 'patrol-error').data.message, /^Patrol workflow step 'triage' did not run/);
     assert.deepEqual(fixed, ['retry-fp']);
   } finally { if (old === undefined) delete process.env.LANTERN_STATE_DIR; else process.env.LANTERN_STATE_DIR = old; await rm(dir, { recursive: true, force: true }); }
 });

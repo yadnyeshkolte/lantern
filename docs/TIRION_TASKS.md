@@ -670,6 +670,18 @@ Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start eac
 > the behaviour the same. A real shift is running: do not run `npm run shift` or anything that touches
 > state/, runs/ or reports/. Finish with `timeout 300 npm test`.
 
+## [x] T9f: SonarQube S2259, second try
+
+> Read AGENTS.md first. SonarQube S2259 is still open on src/shift.js line 89 after T9e ("TypeError can be
+> thrown as 'queue' might be null or undefined here", `for (const finding of queue)`): the analyser
+> follows `({ findings, queue } = await runPatrol(...))` into src/patrol.js, where `let queue;` may be
+> returned unset. Make both sides explicit without changing behaviour: in src/patrol.js initialise
+> `let findings = []; let decisions = []; let queue = [];` and turn the "did not run" check into tracking
+> which tool steps actually ran (a Set of step names filled inside each tool) so a missing step still
+> throws; in src/shift.js take `const result = await runPatrol(...)` and use
+> `findings = result.findings ?? []; queue = result.queue ?? [];`. A real shift is running: do not run
+> `npm run shift` or touch state/, runs/ or reports/. Finish with `timeout 300 npm test`.
+
 ## Backlog from review
 
 - src/shift.js patrol-error: the first-line split uses /\\r?\\n/ (escaped), so a multi-line error is logged whole.
