@@ -19,7 +19,7 @@ const defaultExec = async (cmd, args) => {
 const defaultReportsDir = fileURLToPath(new URL('../../reports/', import.meta.url));
 const defaultStateDir = fileURLToPath(new URL('../../state/reports/', import.meta.url));
 
-export async function writeMorningReport({ shiftId, startedAt, endedAt, publish = true, exec = defaultExec, fetch: fetchImpl = globalThis.fetch, model, log = createRunLog(shiftId), now = new Date(), reportsDir = defaultReportsDir, stateDir = defaultStateDir, entries, events } = {}) {
+export async function writeMorningReport({ shiftId, startedAt, endedAt, publish = true, voice = true, exec = defaultExec, fetch: fetchImpl = globalThis.fetch, model, log = createRunLog(shiftId), now = new Date(), reportsDir = defaultReportsDir, stateDir = defaultStateDir, entries, events } = {}) {
   if (!shiftId) throw new Error('shiftId is required');
   const ledger = entries ?? await list();
   const runEvents = events ?? await readEvents(shiftId);
@@ -40,24 +40,45 @@ export async function writeMorningReport({ shiftId, startedAt, endedAt, publish 
   if (phrased.fallback) {
     await log({ event: 'clerk-fallback', agent: 'clerk', data: { reason: 'invalid patrol-log model output' } });
   }
-  const sections = buildSections({ shiftId, startedAt: shiftStart, endedAt: shiftEnd, entries: included, events: relevantEvents, patrolLines: phrased.lines });
+  let tirionRuns;
+  try { tirionRuns = JSON.parse(await readFile(join(process.env.LANTERN_STATE_DIR || 'state', 'shifts', `${shiftId}.json`), 'utf8')).tirionRuns; } catch (error) { if (error.code !== 'ENOENT' && !(error instanceof SyntaxError)) throw error; }
   const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+  const sections = buildSections({ shiftId, startedAt: shiftStart, endedAt: shiftEnd, reportDate: date, entries: included, events: runEvents, patrolLines: phrased.lines, targetTestCommand: process.env.TARGET_TEST_COMMAND || defaultConfig.TARGET_TEST_COMMAND, tirionRuns });
   await mkdir(reportsDir, { recursive: true });
   const markdownPath = join(reportsDir, `${date}.md`);
   const htmlPath = join(reportsDir, `${date}.html`);
-  await writeFile(markdownPath, renderMarkdown(sections), 'utf8');
-  await writeFile(htmlPath, renderHtml(sections), 'utf8');
-  let issueUrl;
-  if (publish) {
-    issueUrl = await publishIssue({ shiftId, markdownPath, exec, stateDir });
-    const webhook = process.env.DISCORD_WEBHOOK_URL;
-    if (webhook) {
-      const content = renderMarkdown(sections).slice(0, 1900);
-      const response = await fetchImpl(webhook, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ content }) });
-      if (!response.ok) throw new Error(`Discord webhook failed: HTTP ${response.status}`);
-    }
+  const mp3Path = join(reportsDir, `${date}.mp3`);
+  let voicePath = null;
+  if (voice && process.env.VOICE_NOTE !== 'off') {
+    try {
+      const script = voiceScript(sections);
+      const result = await exec('edge-tts', ['--voice', defaultConfig.REPORT_VOICE, '--text', script, '--write-media', mp3Path]);
+      if (result.code !== 0) throw new Error(result.stderr || result.stdout || `edge-tts exited ${result.code}`);
+      const bytes = await readFile(mp3Path);
+      if (!bytes.length) throw new Error('edge-tts produced an empty audio file');
+      voicePath = mp3Path;
+    } catch (error) { await log({ event: 'voice-note-skipped', agent: 'clerk', data: { reason: error.message } }); }
   }
-  return { markdownPath, htmlPath, issueUrl };
+  await writeFile(markdownPath, renderMarkdown(sections), 'utf8');
+  await writeFile(htmlPath, renderHtml(sections, voicePath ? `${date}.mp3` : null), 'utf8');
+  let issueUrl;
+  if (publish) issueUrl = await publishIssue({ shiftId, markdownPath, exec, stateDir });
+  const webhook = process.env.DISCORD_WEBHOOK_URL;
+  if (publish && webhook) {
+    const content = [...sections.handover, ...sections.wentWrong.slice(0, 5).map((line) => `- ${line}`), issueUrl ?? ''].filter(Boolean).join('\n').slice(0, 1990);
+    try {
+      let options;
+      if (voicePath) {
+        const form = new FormData();
+        form.append('payload_json', JSON.stringify({ content }));
+        form.append('files[0]', new Blob([await readFile(voicePath)], { type: 'audio/mpeg' }), `lantern-${date}.mp3`);
+        options = { method: 'POST', body: form };
+      } else options = { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ content }) };
+      const response = await fetchImpl(webhook, options);
+      if (!response.ok) await log({ event: 'discord-failed', agent: 'clerk', data: { status: response.status } });
+    } catch (error) { await log({ event: 'discord-failed', agent: 'clerk', data: { status: error.status ?? null, reason: error.message } }); }
+  }
+  return { markdownPath, htmlPath, voicePath, issueUrl };
 }
 
 async function readEvents(shiftId) {
@@ -126,6 +147,12 @@ async function saveIssueNumber(stateDir, statePath, issueNumber) {
   const tempPath = `${statePath}.tmp`;
   await writeFile(tempPath, `${JSON.stringify({ issueNumber })}\n`, 'utf8');
   await rename(tempPath, statePath);
+}
+
+function voiceScript(section) {
+  const lines = section.handover.map((line) => line.replace(/[🏮✅⚠️❌👉🩹]/gu, '').replace(/https?:\/\/\S+/g, '').replace(/PR #?(\d+)/g, 'pull request $1'));
+  const body = lines.join(' ').replace(/pull request (\d+), pull request (\d+)/g, 'pull requests $1 and $2');
+  return `${body} That's the handover. Lantern, signing off.`;
 }
 
 export { formatTime };

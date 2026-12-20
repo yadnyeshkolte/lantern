@@ -26,6 +26,7 @@ export const config = Object.freeze({
   OMEGA_LIVE_BASE_URL: process.env.OMEGA_LIVE_BASE_URL || '',
   OMEGA_LIVE_API_KEY: process.env.OMEGA_LIVE_API_KEY || '',
   DISCORD_WEBHOOK_URL: process.env.DISCORD_WEBHOOK_URL || '',
+  REPORT_VOICE: process.env.REPORT_VOICE || 'en-US-AndrewNeural',
   REPORT_AT: process.env.REPORT_AT || '06:00',
   TZ: process.env.TZ || 'Asia/Kolkata',
   MAX_TIRION_RUNS_PER_SHIFT: number('MAX_TIRION_RUNS_PER_SHIFT', 10),

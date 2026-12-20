@@ -1,6 +1,6 @@
 import { escapeHtml, firstLine, formatTime, getDecision, getGate, getLine, getStatus, isFailed, titleOf } from './shared.js';
 
-export function buildSections({ shiftId, startedAt, endedAt, entries, events, patrolLines }) {
+export function buildSections({ shiftId, startedAt, endedAt, reportDate, entries, events, patrolLines, targetTestCommand = '', tirionRuns }) {
   const byFp = new Map(entries.map((entry) => [entry.fingerprint, entry]));
   const gateEvents = events.filter((event) => ['fix', 'gate', 'scanner-error'].includes(event.event));
   const lines = patrolLines ?? gateEvents.map((event) => templateEvent(event, byFp));
@@ -11,36 +11,42 @@ export function buildSections({ shiftId, startedAt, endedAt, entries, events, pa
   const queued = entries.filter((entry) => getDecision(entry)?.decision === 'auto-fix' && !entry.steps?.fix?.result);
   const groups = groupNeeds(needs);
   const duration = durationText(startedAt, endedAt);
-  const summary = `${fixed.length} fix${fixed.length === 1 ? '' : 'es'} ready (Sonar gate green ✅), ${needs.length} need${needs.length === 1 ? 's' : ''} you, ${queued.length} queued for the next shift.`;
-  const header = `🏮 Lantern: shift handover, ${formatTime(endedAt ?? new Date())} IST\n${summary}`;
+  const summary = `${fixed.length} fix${fixed.length === 1 ? '' : 'es'} ready; ${needs.length} need${needs.length === 1 ? '' : 's'} you.`;
+  const hours = durationText(startedAt, endedAt);
+  const runs = tirionRuns ?? events.filter((event) => event.event === 'run' || (event.event === 'resume' && /at step=fix\\b/.test(event.data?.message ?? ''))).length;
+  const urgent = [groups['Leaked secrets'].length ? `${groups['Leaked secrets'].length} leaked secret${groups['Leaked secrets'].length === 1 ? '' : 's'} (rotate it)` : '', groups['Malicious packages'].length ? `${groups['Malicious packages'].length} malicious package${groups['Malicious packages'].length === 1 ? '' : 's'} (remove it)` : ''].filter(Boolean).join(', ');
   const patrol = lines.length ? lines.join('\n') : 'No patrol events recorded.';
   const covered = entries.filter((entry) => entry.status === 'covered');
+  const wentWrong = buildWhatWentWrong(events, entries, targetTestCommand, queued.length);
+  const problems = wentWrong.filter((line) => !line.startsWith('Target test command') && !line.startsWith('Fixes were syntax'));
+  const handover = [`🏮 Good morning. ${hours} on patrol, ${entries.length} findings checked, ${runs} Tirion runs.`, fixed.length ? `✅ ${fixed.length} fix${fixed.length === 1 ? '' : 'es'} ready for review; each passed the SonarQube gate.` : '', needs.length ? `👉 ${needs.length} item${needs.length === 1 ? '' : 's'} need${needs.length === 1 ? 's' : ''} a human; the full list is below.` : '', urgent ? `⚠️ Most urgent: ${urgent}.` : '', problems.length ? `❌ What went wrong: ${problems.join(' ')}` : ''].filter(Boolean).slice(0, 5);
+  const header = handover.join('\n');
   const fixedText = fixed.length ? fixed.map((entry) => {
     const gate = getGate(entry);
     const also = covered.filter((item) => item.steps?.gate?.result?.coveredBy === entry.fingerprint);
     return `- ${titleOf(entry)} — ${entry.file ?? 'unknown'}:${getLine(entry)} — ${gate.url ?? `PR #${gate.number ?? 'unknown'}`} — SonarQube gate: passed${also.length ? `\n  also covers ${also.length} finding${also.length === 1 ? '' : 's'}: ${also.map((item) => `${titleOf(item)} (${item.file ?? 'unknown'}:${getLine(item)})`).join(', ')}` : ''}`;
   }).join('\n') : 'No fixes passed the SonarQube gate tonight.';
-  const needsText = formatNeeds(groups);
+  const needsText = formatNeeds(groups, reportDate);
   const failedText = failed.length ? failed.map((entry) => `- ${titleOf(entry)} — ${failureReason(entry)}`).join('\n') : 'No failures tonight.';
   const stats = `Patrolled ${duration} · ${entries.length} findings · ${fixed.length} fixed · ${needs.length} for you · ${failed.length} failed · ${skipped.length} skipped · ${queued.length} queued for the next shift · ${covered.length} covered`;
-  return { shiftId, header, summary, patrol, fixedText, needsText, failedText, stats, fixed, covered, needs, failed, skipped, queued, groups, lines };
+  return { shiftId, header, handover, summary, patrol, fixedText, needsText, failedText, stats, fixed, covered, needs, failed, skipped, queued, groups, lines, wentWrong, hours, tirionRuns: runs };
 }
 
 export function renderMarkdown(section) {
-  return [section.header, '', '## Patrol log', section.patrol, '', '## ✅ Fixed', section.fixedText, '', '## ⚠️ Needs you', section.needsText, '', '## ❌ Failed', section.failedText, '', section.stats, ''].join('\n');
+  const patrol = `<details>\n<summary>Patrol log</summary>\n\n${section.patrol}\n</details>`;
+  return [section.header, '', '## 🩹 What went wrong', ...section.wentWrong.map((line) => `- ${line}`), '', '## ✅ Fixed', section.fixedText, '', '## ⚠️ Needs you', section.needsText, '', '## ❌ Failed', section.failedText, '', patrol, '', section.stats, ''].join('\n');
 }
 
-export function renderHtml(section) {
-  const entries = (items, body) => items.map((item) => `<li>${escapeHtml(body(item))}</li>`).join('');
-  const fullGroup = (items, body) => {
-    const visible = items.slice(0, 10);
-    const more = items.length > 10 ? `<details><summary>Show all ${items.length} findings</summary><ul>${entries(items.slice(10), body)}</ul></details>` : '';
-    return `<ul>${entries(visible, body)}</ul>${more}`;
-  };
+export function renderHtml(section, voiceFilename = null) {
+  const linkText = (value) => escapeHtml(value).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1">$1</a>');
+  const entries = (items, body) => items.map((item) => `<li>${linkText(body(item))}</li>`).join('');
+  const fullGroup = (items, body) => `<ul>${entries(items.slice(0, 5), body)}</ul>${items.length > 5 ? `<details><summary>Show ${items.length - 5} more</summary><ul>${entries(items.slice(5), body)}</ul></details>` : ''}`;
   const needsGroups = Object.entries(section.groups).map(([name, items]) => items.length ? `<h3>${escapeHtml(name)}</h3>${fullGroup(items, needLine)}` : '').join('') || '<p>Nothing needs a human tonight.</p>';
   const fixedHtml = section.fixed.length ? `<ul>${entries(section.fixed, (item) => `${titleOf(item)} — ${item.file ?? 'unknown'}:${getLine(item)} — ${getGate(item).url ?? `PR #${getGate(item).number ?? 'unknown'}`} — SonarQube gate: passed`)}</ul>` : `<p>${escapeHtml(section.fixedText)}</p>`;
   const failedHtml = section.failed.length ? `<ul>${entries(section.failed, (item) => `${titleOf(item)} — ${failureReason(item)}`)}</ul>` : `<p>No failures tonight.</p>`;
-  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Lantern shift report ${escapeHtml(section.shiftId)}</title><style>body{margin:0;background:#10151d;color:#e8edf5;font:16px/1.6 system-ui,sans-serif}main{max-width:900px;margin:3rem auto;padding:2rem}h1,h2{color:#f6bb53}h3{color:#9fc9ff}section,header,footer{background:#19222e;border:1px solid #293747;border-radius:12px;padding:1.2rem;margin:1rem 0}a{color:#9fc9ff}summary{cursor:pointer}code{color:#b8d8ff}</style><main><header><h1>${escapeHtml(section.header.split('\n')[0])}</h1><p>${escapeHtml(section.summary)}</p></header><section><h2>Patrol log</h2><ul>${entries(section.lines, (line) => line)}</ul></section><section><h2>✅ Fixed</h2>${fixedHtml}</section><section><h2>⚠️ Needs you</h2>${needsGroups}</section><section><h2>❌ Failed</h2>${failedHtml}</section><footer>${escapeHtml(section.stats)}</footer></main></html>`;
+  const tiles = [['Fixed', section.fixed.length], ['Needs you', section.needs.length], ['Failed', section.failed.length], ['Tirion runs', section.tirionRuns], ['Hours on patrol', section.hours]].map(([label, value]) => `<div><b>${escapeHtml(value)}</b><span>${label}</span></div>`).join('');
+  const audio = voiceFilename ? `<audio controls src="${escapeHtml(voiceFilename)}"></audio>` : '';
+  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Lantern shift report ${escapeHtml(section.shiftId)}</title><style>*{box-sizing:border-box}body{margin:0;background:#10151d;color:#e8edf5;font:16px/1.6 system-ui,sans-serif}main{max-width:900px;margin:auto;padding:1rem}h1,h2{color:#f6bb53}h3{color:#9fc9ff}section,header{background:#19222e;border:1px solid #293747;border-radius:12px;padding:1rem;margin:1rem 0}.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:.6rem}.tiles div{background:#19222e;padding:.8rem;border-radius:10px}.tiles b,.tiles span{display:block}a{color:#9fc9ff}summary{cursor:pointer}</style><main><h1>Lantern shift report ${escapeHtml(section.shiftId)}</h1><div class="tiles">${tiles}</div><section><h2>Handover</h2>${section.handover.map((line) => `<p>${linkText(line)}</p>`).join('')}${audio}</section><section><h2>🩹 What went wrong</h2><ul>${section.wentWrong.map((line) => `<li>${linkText(line)}</li>`).join('')}</ul></section><section><h2>✅ Fixed</h2>${fixedHtml}</section><section><h2>⚠️ Needs you</h2>${needsGroups}</section><section><h2>❌ Failed</h2>${failedHtml}</section><section><details><summary>Patrol log</summary><ul>${section.lines.map((line) => `<li>${linkText(line)}</li>`).join('')}</ul></details></section></main></html>`;
 }
 
 export function templateEvent(event, byFp) {
@@ -63,13 +69,43 @@ export function needLine(entry) {
   return `${titleOf(entry)} — ${entry.file ?? (entry.package ?? 'unknown')}:${getLine(entry)}`;
 }
 
-function formatNeeds(groups) {
+function formatNeeds(groups, reportDate) {
   return Object.entries(groups).map(([name, items]) => {
     if (!items.length) return null;
-    const shown = items.slice(0, 10).map(needLine);
-    if (items.length > 10) shown.push(`+${items.length - 10} more`);
+    const shown = items.slice(0, 5).map(needLine);
+    if (items.length > 5) shown.push(`+${items.length - 5} more (full list in reports/${reportDate}.html)`);
     return `### ${name}\n${shown.map((line) => `- ${line}`).join('\n')}`;
   }).filter(Boolean).join('\n\n') || 'Nothing needs a human tonight.';
+}
+function buildWhatWentWrong(events, entries, command, queuedCount) {
+  const lines = [];
+  const byFp = new Map(entries.map((entry) => [entry.fingerprint, entry]));
+  const coveredGroups = new Map();
+  for (const entry of entries.filter((item) => item.status === 'covered')) {
+    const gate = getGate(entry); const key = `${gate?.coveredBy ?? ''}|${gate?.url ?? ''}`;
+    coveredGroups.set(key, (coveredGroups.get(key) ?? 0) + 1);
+  }
+  const emitted = new Set(); let lastEvent = null; let restart = null;
+  let shiftCount = 0;
+  for (const event of events) {
+    if (['shift-start', 'shift-resume'].includes(event.event)) { shiftCount++; if (shiftCount > 1) restart = { stoppedAt: lastEvent?.timestamp, event }; }
+    else if (event.event === 'resume' && restart) {
+      const match = /at step=(\w+)/.exec(event.data?.message ?? '');
+      if (restart.stoppedAt) lines.push(`Lantern was stopped at ${formatTime(restart.stoppedAt)} IST and restarted at ${formatTime(restart.event.timestamp)}; it picked up ${titleOf(byFp.get(event.fingerprint) ?? {})} at step ${match?.[1] ?? 'unknown'} without redoing finished work.`);
+      restart = null;
+    } else if (event.event === 'finding-error') lines.push(`Finding error: ${firstLine(event.data?.message ?? event.data?.reason) || 'unknown error'}.`);
+    else if (event.event === 'scanner-error') lines.push(`Scanner error: ${firstLine(event.data?.message) || 'unknown error'}.`);
+    else if (event.event === 'cap-reached' && !lines.some((line) => line.startsWith('Hit the cap'))) lines.push(`Hit the cap of ${event.data?.maxRuns ?? '?'} Tirion runs at ${formatTime(event.timestamp)}; ${queuedCount} auto-fix findings wait for the next shift.`);
+    else if (event.event === 'covered') {
+      const entry = byFp.get(event.fingerprint); const gate = getGate(entry ?? {}); const key = `${gate?.coveredBy ?? ''}|${gate?.url ?? ''}`;
+      if (!emitted.has(key) && coveredGroups.has(key)) { emitted.add(key); const pr = /\/pull\/(\d+)/.exec(gate?.url ?? ''); lines.push(`PR #${pr?.[1] ?? '?'} also fixes ${coveredGroups.get(key)} findings on the same lines (one Sonar finding per line).`); }
+    } else if (event.event === 'gate' && ['failed', 'gate-failed'].includes(event.data?.status)) lines.push(`Gate failed; sent ${titleOf(byFp.get(event.fingerprint) ?? {})} back to Tirion.`);
+    lastEvent = event;
+  }
+  for (const entry of entries.filter(isFailed)) lines.push(`${titleOf(entry)}: ${firstLine(entry.lastFixError ?? getGate(entry)?.reason) || getStatus(entry)}.`);
+  lines.push(command ? `Target test command ran: ${command}.` : "Fixes were syntax-checked (node --check) and checked by SonarQube; the target's own test suite was not run.");
+  if (!lines.some((line) => !line.startsWith('Target test command') && !line.startsWith('Fixes were syntax'))) lines.unshift('Nothing else went wrong tonight.');
+  return lines;
 }
 function groupNeeds(entries) {
   const groups = { 'Leaked secrets': [], 'Malicious packages': [], 'Major-version upgrades': [], Other: [] };

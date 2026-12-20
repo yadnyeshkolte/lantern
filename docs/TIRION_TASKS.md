@@ -444,7 +444,7 @@ Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start eac
 > right after creating it, and log `shift-resume` whenever a state file already existed.
 > Run npm test at the end.
 
-## [ ] T10: short, honest morning report: handover, What went wrong, dashboard, Discord + voice note
+## [x] T10: short, honest morning report: handover, What went wrong, dashboard, Discord + voice note
 
 > Read AGENTS.md first. Task T10: make the Night Clerk's morning report short, honest and easy to
 > read, add a Discord message with a voice note, and make the HTML page a one-page dashboard.
@@ -503,7 +503,7 @@ Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start eac
 > when an mp3 exists and JSON otherwise, content <= 2000; edge-tts failure gives voice-note-skipped and
 > the report still writes; HTML links are clickable and other text stays escaped. Run npm test at the end.
 
-## [ ] T10b: report review fixes (real newlines, restarts, cap, covered, voice)
+## [x] T10b: report review fixes (real newlines, restarts, cap, covered, voice)
 
 > Read AGENTS.md first. Review of T10 (dry run on the real demo-kill shift) found these bugs. Fix them
 > with small changes and make the tests catch each one:
@@ -538,6 +538,16 @@ Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start eac
 > edge-tts command, and only inside the temp dir.
 > Run npm test at the end.
 
+## [x] T10c: report crash with more than 5 needs-you items
+
+> Read AGENTS.md first. Bug from T10b: src/report/format.js formatNeeds() uses `endedAt`, which is not in
+> its scope, so any report with more than 5 items in a "Needs you" group throws
+> "ReferenceError: endedAt is not defined" (the real NodeGoat report has 220). Fix: writeMorningReport
+> already computes `date` (IST, YYYY-MM-DD) for the file names; pass it to buildSections as `reportDate`
+> and on to formatNeeds, so the "+N more (full list in reports/<date>.html)" line names the same file
+> that was written. Add a test with 7 needs-human entries in one group that checks the "+2 more" line and
+> the date. Run npm test at the end.
+
 ## [ ] T9: polish for judges
 
 > Read AGENTS.md and docs/DESIGN.md first. Plan, then build.
@@ -548,6 +558,9 @@ Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start eac
 > import coverage; that needs CI-based analysis (see docs/STATUS.md).
 
 ## Backlog from review
+
+- Report handover says "5 leaked secrets (rotate it)": plural should be "rotate them".
+- Scout and the shift loop are plain Node; wrap the patrol (Scout, Triage) as Omega workflow tool steps too, so the whole night runs on Omega.
 
 - (T7d review) `urlOrPath` now keeps trailing punctuation ("research.js."), so a live model that
   drops the full stop would trip the fallback; strip trailing `.,;:)` from the token.

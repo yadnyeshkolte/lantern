@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { functionModel } from '@future-agi/omega-core/testing';
@@ -27,6 +27,8 @@ test('writes both report formats, escapes HTML and redacts secret values', async
   assert.match(md, /## ❌ Failed/); assert.match(md, /BURNED, rotate it/); assert.doesNotMatch(md, /DO_NOT_LEAK_123/);
   assert.match(md, /1 queued for the next shift/);
   assert.match(html, /&lt;script&gt;/); assert.doesNotMatch(html, /<script>/); assert.doesNotMatch(html, /DO_NOT_LEAK_123/);
+  assert.match(html, /href="https:\/\/github\.com\/x\/y\/pull\/12"/);
+  assert.match(md, /## 🩹 What went wrong/);
 }));
 
 test('failed section is present without failures; repeated publish edits the same issue and skips Discord when unset', async () => temp(async (reportsDir) => {
@@ -80,6 +82,13 @@ test('major upgrades are grouped and ledger steps supply patrol lines when event
   assert.match(md, /11:30  brace in the codebase/);
 }));
 
+test('more than five needs-human entries link to the dated full report', async () => temp(async (reportsDir) => {
+  const entries = Array.from({ length: 7 }, (_, index) => ({ fingerprint: `need-${index}`, title: `Finding ${index}`, file: `src/${index}.js`, steps: { triage: { result: { decision: 'needs-human' }, completedAt: '2026-12-20T05:00:00Z' } } }));
+  const result = await writeMorningReport({ shiftId: 'many-needs', startedAt: start, endedAt: end, now: new Date('2026-12-20T12:00:00Z'), reportsDir, entries, events: [], publish: false });
+  const md = await readFile(result.markdownPath, 'utf8');
+  assert.match(md, /\+2 more \(full list in reports\/2026-12-20\.html\)/);
+}));
+
 test('covered findings appear under their PR and in stats', async () => temp(async (reportsDir) => {
   const entries = [
     { fingerprint: 'pr', title: 'Primary', file: 'src/a.js', line: 4, steps: { gate: { result: { status: 'opened', url: 'https://github.com/x/y/pull/12' }, completedAt: '2026-12-20T05:00:00Z' } } },
@@ -91,9 +100,42 @@ test('covered findings appear under their PR and in stats', async () => temp(asy
   assert.match(md, /1 covered/);
 }));
 
+test('Discord uses multipart for an audio note and JSON without one', async () => temp(async (reportsDir) => {
+  const previous = process.env.DISCORD_WEBHOOK_URL;
+  process.env.DISCORD_WEBHOOK_URL = 'https://discord.invalid/webhook';
+  try {
+    const requests = [];
+    const fetch = async (_url, options) => { requests.push(options); return { ok: true }; };
+    const exec = async (cmd, args) => { if (cmd === 'edge-tts') await writeFile(args.at(-1), 'mp3 bytes'); return args[1] === 'list' ? { code: 0, stdout: '[]', stderr: '' } : { code: 0, stdout: '', stderr: '' }; };
+    await writeMorningReport({ shiftId: 'audio', startedAt: start, endedAt: end, reportsDir, stateDir: join(reportsDir, 'state'), entries: [], events: [], exec, fetch });
+    assert.ok(requests[0].body instanceof FormData);
+    assert.ok(requests[0].body.get('payload_json'));
+    assert.equal(requests[0].body.get('files[0]').name, 'lantern-2026-12-20.mp3');
+    assert.ok(JSON.parse(requests[0].body.get('payload_json')).content.length <= 2000);
+    await writeMorningReport({ shiftId: 'no-audio', startedAt: start, endedAt: end, reportsDir, entries: [], events: [], voice: false, publish: false, fetch });
+    // Publishing is disabled above, so use a published run with a no-op issue CLI.
+    await writeMorningReport({ shiftId: 'no-audio-published', startedAt: start, endedAt: end, reportsDir, stateDir: join(reportsDir, 'state'), entries: [], events: [], voice: false, fetch, exec: async (_cmd, args) => args[1] === 'list' ? { code: 0, stdout: '[]' } : { code: 0, stdout: 'https://github.com/a/b/issues/2' } });
+    assert.equal(typeof requests[1].body, 'string');
+    assert.ok(JSON.parse(requests[1].body).content.length <= 2000);
+  } finally { if (previous === undefined) delete process.env.DISCORD_WEBHOOK_URL; else process.env.DISCORD_WEBHOOK_URL = previous; }
+}));
+
+test('restart and voice failures are reported without preventing report output', async () => temp(async (reportsDir) => {
+  const logged = [];
+  const result = await writeMorningReport({ shiftId: 'restart', startedAt: start, endedAt: end, reportsDir, entries: [{ fingerprint: 'fp', title: 'A finding' }], publish: false, events: [
+    { event: 'shift-start', timestamp: start }, { event: 'patrol', timestamp: '2026-12-20T04:00:00Z' }, { event: 'run', timestamp: '2026-12-20T04:01:00Z', fingerprint: 'fp' },
+    { event: 'shift-resume', timestamp: '2026-12-20T04:02:00Z' }, { event: 'patrol', timestamp: '2026-12-20T04:03:00Z' },
+    { event: 'skip', timestamp: '2026-12-20T04:04:00Z' }, { event: 'resume', timestamp: end, fingerprint: 'fp', data: { message: 'resume fp=fp at step=fix' } },
+  ], log: async (event) => logged.push(event), exec: async () => ({ code: 1, stderr: 'missing edge-tts' }) });
+  const md = await readFile(result.markdownPath, 'utf8');
+  assert.match(md, /Lantern was stopped at .* and restarted at .*; it picked up A finding at step fix without redoing finished work\./);
+  assert.equal(result.voicePath, null);
+  assert.equal(logged[0].event, 'voice-note-skipped');
+}));
+
 test('invalid model output falls back to the template', async () => temp(async (reportsDir) => {
   const logged = [];
   const result = await writeMorningReport({ shiftId: 's3', startedAt: start, endedAt: end, reportsDir, entries: fixture(), events: [{ timestamp: start, event: 'gate', fingerprint: 'fixed', data: { status: 'opened', url: 'https://example.test/pr/2' } }], model: functionModel({ id: 'bad-clerk', respond: () => '["changed https://bad.test"]' }), log: async (event) => logged.push(event), publish: false });
-  assert.equal(logged.length, 1);
+  assert.equal(logged.filter((event) => event.event === 'clerk-fallback').length, 1);
   const md = await readFile(result.markdownPath, 'utf8'); assert.match(md, /https:\/\/example\.test\/pr\/2/);
 }));

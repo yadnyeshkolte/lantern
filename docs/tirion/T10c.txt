@@ -1,0 +1,7 @@
+Read AGENTS.md first. Bug from T10b: src/report/format.js formatNeeds() uses `endedAt`, which is not in
+its scope, so any report with more than 5 items in a "Needs you" group throws
+"ReferenceError: endedAt is not defined" (the real NodeGoat report has 220). Fix: writeMorningReport
+already computes `date` (IST, YYYY-MM-DD) for the file names; pass it to buildSections as `reportDate`
+and on to formatNeeds, so the "+N more (full list in reports/<date>.html)" line names the same file
+that was written. Add a test with 7 needs-human entries in one group that checks the "+2 more" line and
+the date. Run npm test at the end.
