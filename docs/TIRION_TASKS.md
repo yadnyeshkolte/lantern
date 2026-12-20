@@ -605,7 +605,7 @@ Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start eac
 > 3. Tests in test/shift.test.js: a patrol that throws once is logged as patrol-error and the next patrol
 >    runs and fixes its queue. Run npm test at the end.
 
-## [ ] T9: polish: pull-the-plug demo script, runbook, coverage
+## [x] T9: polish: pull-the-plug demo script, runbook, coverage
 
 > Read AGENTS.md and docs/DESIGN.md first. Task T9: tools for someone trying Lantern for the first time.
 > IMPORTANT: a real night shift is running right now from this repo (state/, runs/, the NodeGoat fork).
@@ -634,6 +634,32 @@ Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start eac
 > 3. package.json: add "demo:plug": "bash scripts/demo-plug.sh" and "coverage": "node --test
 >    --experimental-test-coverage --test-reporter=lcov --test-reporter-destination=coverage/lcov.info
 >    test/*.test.js"; add coverage/ to .gitignore. Run `bash -n scripts/demo-plug.sh` and npm test.
+
+## [x] T9c: restart test hang; the missing demo script
+
+> Read AGENTS.md first. Two things. A real night shift is running from this repo: do NOT run
+> `npm run shift`, the demo script, or anything that pushes or touches state/, runs/ or reports/.
+> (1) Fix a hang first. test/fixtures/restart-child.mjs "blocks" with `await new Promise(() => {})`.
+> That keeps nothing alive, so Node exits by itself (unsettled top-level await) right after writing
+> `calls`; if that happens before the test's child.kill('SIGKILL'), test/restart.test.js waits forever
+> on `child.once('exit')` (it hung in about half of 6 runs tonight, and it hung your own npm test in T9).
+> Make the fixture really block (e.g. `await new Promise(() => setInterval(() => {}, 60_000))`), and in
+> both restart tests only wait for 'exit' when child.exitCode === null && child.signalCode === null.
+> Check: run `for i in 1 2 3 4 5 6; do timeout 60 node --test test/restart.test.js | grep -E '^ℹ (pass|fail)'; done`
+> and every run must pass 4.
+> (2) T9 left out scripts/demo-plug.sh. Write it as docs/tirion/T9.txt item 1 describes (read it), add
+> .gitignore entry `coverage/`, and check `bash -n scripts/demo-plug.sh`. Do not run the script.
+> Finish with `timeout 300 npm test`.
+
+## [x] T9d: demo-plug always printed FAIL
+
+> Read AGENTS.md first. Bug in scripts/demo-plug.sh (do NOT run the script; a real shift is running):
+> `resumed=$(tail ... | jq -e 'select(.event == "resume" ...)' >/dev/null 2>&1)` captures the command's
+> output, which is redirected away, so $resumed is always empty and the script always prints FAIL; and
+> under `set -e` a jq exit status of 4 (no match) inside that assignment ends the script with no message.
+> Use `if tail ... | jq -e ... >/dev/null 2>&1; then resumed=true; else resumed=false; fi`. Also print the
+> reason on FAIL ("no resume line after the kill" / "fingerprint <fp> was run again"). Check with
+> `bash -n scripts/demo-plug.sh` and shellcheck if installed, then `timeout 300 npm test`.
 
 ## Backlog from review
 

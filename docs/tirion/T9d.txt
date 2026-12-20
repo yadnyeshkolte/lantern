@@ -1,0 +1,7 @@
+Read AGENTS.md first. Bug in scripts/demo-plug.sh (do NOT run the script; a real shift is running):
+`resumed=$(tail ... | jq -e 'select(.event == "resume" ...)' >/dev/null 2>&1)` captures the command's
+output, which is redirected away, so $resumed is always empty and the script always prints FAIL; and
+under `set -e` a jq exit status of 4 (no match) inside that assignment ends the script with no message.
+Use `if tail ... | jq -e ... >/dev/null 2>&1; then resumed=true; else resumed=false; fi`. Also print the
+reason on FAIL ("no resume line after the kill" / "fingerprint <fp> was run again"). Check with
+`bash -n scripts/demo-plug.sh` and shellcheck if installed, then `timeout 300 npm test`.

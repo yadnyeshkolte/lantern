@@ -2,10 +2,12 @@
 
 Keep this short and current. Any agent: read first, update before you stop.
 
-_Last updated: 2026-12-20 (Sun) IST, after T9b patrol-resilience fixes_
+_Last updated: 2026-12-20 (Sun) IST, after T9d demo-plug result handling fix_
 
 ## Done
 
+- ✅ T9d: fixed demo-plug resume detection under `set -e` and added explicit FAIL reasons for a missing resume line or rerun fingerprint. `bash -n`, shellcheck (if installed), and `timeout 300 npm test` checked.
+- ✅ T9 follow-up: added `scripts/demo-plug.sh` and `npm run demo:plug`; fixed restart-child blocking and guarded child exit waits. Added coverage ignore (already present). Six restart-test runs and `npm test` pass.
 - ✅ T9b: patrol workflow omissions now fail explicitly, and per-patrol errors (including target updates) are logged without ending the shift; added retry coverage. `npm test` passes.
 - ✅ T10d: fixed the Sonar emoji regex and extended restart-test child polling to 20 seconds with explicit timeout assertions. `npm test` passes.
 - ✅ T10c: report overflow links use the report's IST date; added coverage for seven needs-human entries. `npm test` passes.

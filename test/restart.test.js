@@ -30,7 +30,7 @@ test('workflow resumes after a killed fix without repeating completed steps', as
     assert.ok(callsContent?.includes('fix'), 'child process did not write the fix call within 20 seconds');
     assert.match(callsContent, /fix/);
     child.kill('SIGKILL');
-    await new Promise((resolve) => child.once('exit', resolve));
+    if (child.exitCode === null && child.signalCode === null) await new Promise((resolve) => child.once('exit', resolve));
     const calls = [];
     const result = await runOrResume(finding, {
       checkpointRoot,
@@ -103,7 +103,7 @@ test('workflow resumes after a kill during gate with the fixer worktree', async 
     assert.ok(callsContent?.includes('gate'), 'child process did not write the gate call within 20 seconds');
     assert.match(callsContent, /gate/);
     child.kill('SIGKILL');
-    await new Promise((resolve) => child.once('exit', resolve));
+    if (child.exitCode === null && child.signalCode === null) await new Promise((resolve) => child.once('exit', resolve));
     const result = await runOrResume(finding, {
       checkpointRoot,
       worktreeRoot: join(root, 'worktrees'),

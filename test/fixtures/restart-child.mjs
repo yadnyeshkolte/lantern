@@ -6,12 +6,12 @@ await runOrResume(finding, {
   checkpointRoot,
   fix: async () => {
     await appendFile(callsPath, 'fix\n');
-    if (stopAt === 'fix') await new Promise(() => {});
+    if (stopAt === 'fix') await new Promise(() => setInterval(() => {}, 60_000));
     return { status: 'fixed' };
   },
   gate: async () => {
     await appendFile(callsPath, 'gate\n');
-    if (stopAt === 'gate') await new Promise(() => {});
+    if (stopAt === 'gate') await new Promise(() => setInterval(() => {}, 60_000));
     return { status: 'opened' };
   },
 });
