@@ -1,0 +1,44 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { functionModel } from '@future-agi/omega-core/testing';
+import { writeMorningReport } from '../src/agents/clerk.js';
+
+const start = '2026-12-20T00:00:00.000Z';
+const end = '2026-12-20T12:00:00.000Z';
+function fixture() {
+  return [
+    { fingerprint: 'fixed', tool: 'sonar', title: 'Injection <script>', file: 'src/a.js', line: 4, steps: { triage: { result: { decision: 'auto-fix' } }, gate: { result: { status: 'opened', url: 'https://github.com/x/y/pull/12' }, completedAt: '2026-12-20T05:00:00Z' } } },
+    { fingerprint: 'secret', tool: 'gitleaks', ruleId: 'AWS Key', title: 'Leaked key', file: 'config.js', line: 9, secret: 'DO_NOT_LEAK_123', steps: { triage: { result: { decision: 'needs-human' } }, fix: { result: { status: 'fixed' }, completedAt: '2026-12-20T05:01:00Z' } } },
+    { fingerprint: 'mal', tool: 'osv', ruleId: 'MAL-2023-1', severity: 'MALICIOUS', package: 'bad', title: 'Malicious package', steps: { triage: { result: { decision: 'needs-human' } }, triageDone: { completedAt: '2026-12-20T05:02:00Z' } } },
+    { fingerprint: 'major', tool: 'osv', package: 'pkg', title: 'Major bump', steps: { triage: { result: { decision: 'needs-human', reason: 'major-version dependency bump' } }, fix: { completedAt: '2026-12-20T05:03:00Z' } } },
+    { fingerprint: 'fail', title: 'Broken tests', file: 'src/b.js', lastFixError: 'Tests broke\nmore', steps: { fix: { result: { status: 'gave-up' }, completedAt: '2026-12-20T05:04:00Z' } } },
+    { fingerprint: 'skip', title: 'Low risk', steps: { triage: { result: { decision: 'skip' } }, triageDone: { completedAt: '2026-12-20T05:05:00Z' } } },
+  ];
+}
+async function temp(run) { const dir = await mkdtemp(join(tmpdir(), 'lantern-clerk-')); const old = process.env.DISCORD_WEBHOOK_URL; delete process.env.DISCORD_WEBHOOK_URL; try { await run(dir); } finally { if (old) process.env.DISCORD_WEBHOOK_URL = old; else delete process.env.DISCORD_WEBHOOK_URL; await rm(dir, { recursive: true, force: true }); } }
+
+test('writes both report formats, escapes HTML and redacts secret values', async () => temp(async (reportsDir) => {
+  const result = await writeMorningReport({ shiftId: 's1', startedAt: start, endedAt: end, now: new Date('2026-12-20T12:00:00Z'), reportsDir, entries: fixture(), events: [] , publish: false });
+  const md = await readFile(result.markdownPath, 'utf8');
+  const html = await readFile(result.htmlPath, 'utf8');
+  assert.match(md, /## ❌ Failed/); assert.match(md, /BURNED, rotate it/); assert.doesNotMatch(md, /DO_NOT_LEAK_123/);
+  assert.match(html, /&lt;script&gt;/); assert.doesNotMatch(html, /<script>/); assert.doesNotMatch(html, /DO_NOT_LEAK_123/);
+}));
+
+test('failed section is present without failures; repeated publish edits the same issue and skips Discord when unset', async () => temp(async (reportsDir) => {
+  const calls = [];
+  const exec = async (_cmd, args) => { calls.push(args); return args[1] === 'list' ? { code: 0, stdout: calls.filter((item) => item[1] === 'create').length ? '[{"number":7,"title":"Lantern s2"}]' : '[]' } : args[1] === 'create' ? { code: 0, stdout: 'https://github.com/a/b/issues/7' } : { code: 0, stdout: '' }; };
+  await writeMorningReport({ shiftId: 's2', startedAt: start, endedAt: end, reportsDir, entries: [], events: [], exec });
+  await writeMorningReport({ shiftId: 's2', startedAt: start, endedAt: end, reportsDir, entries: [], events: [], exec });
+  assert.equal(calls.filter((args) => args[1] === 'create').length, 1);
+  assert.equal(calls.filter((args) => args[1] === 'edit').length, 1);
+  const md = await readFile(join(reportsDir, '2026-12-20.md'), 'utf8'); assert.match(md, /No failures tonight/);
+}));
+
+test('invalid model output falls back to the template', async () => temp(async (reportsDir) => {
+  const result = await writeMorningReport({ shiftId: 's3', startedAt: start, endedAt: end, reportsDir, entries: fixture(), events: [{ timestamp: start, event: 'gate', fingerprint: 'fixed', data: { status: 'opened', url: 'https://example.test/pr/2' } }], model: functionModel({ id: 'bad-clerk', respond: () => '["changed https://bad.test"]' }), publish: false });
+  const md = await readFile(result.markdownPath, 'utf8'); assert.match(md, /https:\/\/example\.test\/pr\/2/);
+}));

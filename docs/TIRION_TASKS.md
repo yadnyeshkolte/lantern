@@ -258,7 +258,7 @@ Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start eac
 > step always use it. Add a restart test that kills during `gate` and resumes.
 > Run npm test at the end.
 
-## [ ] T7: Night Clerk and the morning report
+## [x] T7: Night Clerk and the morning report
 
 > Read AGENTS.md and docs/DESIGN.md first. Plan, then build.
 > Create `src/agents/clerk.js` and `src/report/`: build the morning report from the ledger and
@@ -311,6 +311,26 @@ Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start eac
 >   with and without failures; HTML escapes `<script>`; a gitleaks entry with a `secret` field never
 >   shows it; a second publish edits the same issue (fake exec); Discord skipped when unset; bad model
 >   output falls back to the template. Run npm test at the end.
+
+## [ ] T7b: fix six problems from a dry run of the morning report (record this)
+
+> Read AGENTS.md first. A dry run of the Night Clerk on today's real NodeGoat ledger (398 findings,
+> 1 PR) showed six problems. Fix them with small changes and extend test/clerk.test.js:
+> (1) Major-version upgrades are listed once per vulnerability ("brace-expansion — 1 vulnerabilities"
+> six times). Group by package name: one line per package with the total count, sorted by count,
+> and correct plurals ("1 vulnerability", "6 vulnerabilities").
+> (2) Honesty gap: 178 findings were triaged auto-fix but only 1 was attempted; the other 177 appear
+> in no section and the stats say "0 skipped". Add a "⏳ Still queued" count (auto-fix with no fix
+> result yet) to the summary line and the stats line, e.g. "177 queued for the next shift".
+> (3) With no run log, the patrol log says "No patrol events recorded" although the ledger has fix
+> and gate results with times. Fall back to one patrol line per ledger fix/gate result
+> (steps.fix / steps.gate completedAt, in IST), as the T7 notes asked.
+> (4) `phraseLines` returns `[]` when there are no lines, but the caller reads `.lines` and
+> `.fallback`; return `{ lines: [], fallback: false }`.
+> (5) A test wrote `runs/s3.jsonl` into the repo: the clerk-fallback log must go through an
+> injectable `log` option (default createRunLog(shiftId)), and tests pass a fake.
+> (6) Paths print as `reports//2026-12-20.md`; build them with path.join.
+> Run npm test at the end.
 
 ## [ ] T8: the shift loop (6-hour run)
 

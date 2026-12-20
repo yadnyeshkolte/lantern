@@ -2,7 +2,7 @@
 
 Keep this short and current. Any agent: read first, update before you stop.
 
-_Last updated: 2026-12-20 (Sun) IST, after T6b_
+_Last updated: 2026-12-20 (Sun) IST, after T7 clerk report_
 
 ## Done
 
@@ -37,9 +37,10 @@ _Last updated: 2026-12-20 (Sun) IST, after T6b_
 4. ✅ T4 done: Fixer worktrees, Tirion invocation, commits, ledger outcomes, and fake-CLI tests; `npm test` passes.
 5. ✅ T4b done: fixer task bounds checks to `node --check`, retryable outcomes remain incomplete up to two attempts, and worktrees live under Lantern state; fake-CLI tests pass.
 5. ✅ T5 done: Gatekeeper tests, safe branch push, draft PR reuse, Sonar gate polling, issue feedback and bounded retries. `npm test` now runs only `test/*.test.js` (14 pass).
+	- ✅ T7 done: Night Clerk generates dated Markdown/HTML reports, sanitizes secrets, groups needs-human items, and idempotently publishes GitHub issues plus optional Discord. `npm test` passes (20 tests).
 6. ✅ T6 done: per-finding Omega workflow checkpoints and kill/resume test. Verify with `npm test`; next: T7/T8 shift integration and unattended run.
 7. ✅ T6b done: restored fixer rule IDs, reopened fix/gate ledger steps after Sonar failures, retried pending finished checkpoints, and resolved worktrees on gate resume. `npm test` passes (17 tests).
-6. Tirion: T6 → T8 (Mon Dec 21), then **start the 6h+ run Monday night**.
+6. Tirion: T8 shift integration (Mon Dec 21), then **start the 6h+ run Monday night**.
 
 ## Later decisions
 
