@@ -1,0 +1,19 @@
+Read AGENTS.md first. A live run of src/agents/fixer.js on NodeGoat (Sonar jssecurity:S5131, XSS in
+app/routes/research.js:27) showed three problems. Fix them with the smallest change and extend
+test/fixer.test.js (fake CLI, temp git repos, no network):
+(1) Tirion made the right one-line fix, but the task text told it to run the repo's tests, and
+NodeGoat's `npm test` cannot run in a bare worktree (no node_modules, needs MongoDB), so Tirion
+exited 1 ("check still fails") and the Fixer said `failed`. Change the task text: do NOT run the
+project's test suite or install dependencies (the Gatekeeper and SonarQube verify the change);
+check changed JavaScript files with `node --check <file>`; keep the fix to the named file unless
+the fix truly needs an import elsewhere; no formatting or unrelated edits.
+(2) `retry-later` and `failed` outcomes are recorded with markStep, which marks the step done, so
+those findings are never retried. Only `fixed` and `no-change` may complete the 'fix' step. For
+the others store the attempt in the ledger under the finding (e.g. upsertFinding with
+`fixAttempts` incremented and `lastFixError`) and stop retrying after 2 attempts (then complete
+the step with status `gave-up`).
+(3) The worktree is created inside the target clone (`<repoDir>/state/worktrees/<fp8>`). Create it
+in Lantern's own state folder instead: `state/worktrees/<fp8>` resolved from the Lantern repo root
+(`new URL('../../state/worktrees/', import.meta.url)`), with an optional `worktreeRoot` option for
+tests. Also: if Tirion already committed, a clean `git status` does not mean no change; compare
+HEAD with the base branch before deciding `no-change`. Run npm test at the end.
