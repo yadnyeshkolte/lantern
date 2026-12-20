@@ -79,6 +79,21 @@ Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start eac
 > `{fingerprint, decision: auto-fix|needs-human|skip, reason}` per finding. Validate the model output;
 > if it is invalid, fall back to the rule table and log `triage-fallback`. Already-decided
 > fingerprints in the ledger are not re-triaged. Tests run with the scripted model.
+>
+> Omega API notes (checked against @future-agi/omega-core 1.5.0 on this machine):
+> `import { OmegaRuntime } from '@future-agi/omega-core'` and
+> `import { functionModel, createLiveModel } from '@future-agi/omega-core/testing'`.
+> `functionModel({ id: 'triage-rules', respond: (request) => string })` is a scripted model whose reply
+> is computed; the user text is `request.messages.at(-1).content`. `createLiveModel(process.env.OMEGA_LIVE_MODEL)`
+> returns a provider whose `id` is that same spec string. Run it with:
+> `const rt = new OmegaRuntime(); rt.providers.register(model);`
+> `const out = await rt.run({ id: 'triage', name: 'Triage', instructions, model: model.id }, { input });`
+> and the reply text is `out.content`. Send the findings as JSON in `input` (only fingerprint, tool,
+> ruleId, severity, title, file, package, version, fixedVersion; never secret values) and ask for a
+> JSON array. A malicious package (severity MALICIOUS) is needs-human (remove it, do not bump it).
+> `upsertFinding` each finding first (markStep throws on an unknown fingerprint), then record each
+> decision with the ledger's `markStep(fp, 'triage', {decision, reason})` and skip
+> fingerprints where `isStepDone(fp, 'triage')` is already true. Run npm test at the end.
 
 ## [ ] T4: Fixer (Tirion as an Omega CLI subagent)
 
