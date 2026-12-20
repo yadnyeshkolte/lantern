@@ -1,0 +1,13 @@
+Read AGENTS.md first. Robustness for the 7-hour unattended run. In src/shift.js an exception thrown by
+a patrol (runPatrol, e.g. a network error) or by the per-patrol target update (git fetch/merge, gh) is
+not caught, so it ends the whole shift. Also src/patrol.js returns undefined findings if the Omega
+workflow run finishes without running every tool step.
+1. src/patrol.js: after runner.run, if findings, decisions or queue is undefined, throw an Error naming
+   the step that did not run (include the workflow result status if the runner returns one).
+2. src/shift.js: wrap each patrol (the target update when patrols > 0, runPatrol and its patrol log)
+   in try/catch: on error log event `patrol-error` (level error, data.message = first line) and go on
+   to the normal sleep until the next patrol; never end the shift because of it. Three patrol-errors in
+   a row still keep going but log `patrol-error` with data.streak. The initial clone at shift start may
+   still fail the shift (nothing to work on).
+3. Tests in test/shift.test.js: a patrol that throws once is logged as patrol-error and the next patrol
+   runs and fixes its queue. Run npm test at the end.

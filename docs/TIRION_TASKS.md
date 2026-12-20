@@ -568,7 +568,7 @@ Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start eac
 > (remove them)". The per-item lines under "Leaked secrets" ("the key is BURNED, rotate it") are about
 > one key each and stay as they are. Add a test for the singular and plural lines. Run npm test at the end.
 
-## [ ] T9a: the patrol runs as an Omega workflow
+## [x] T9a: the patrol runs as an Omega workflow
 
 > Read AGENTS.md first. Task T9a: run the patrol itself on Omega, so every step of the night is an Omega
 > agent or workflow. Today src/shift.js calls scout() and triage() directly; the per-finding fix → gate →
@@ -588,6 +588,22 @@ Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start eac
 > 3. Test in test/patrol.test.js with fake scout/triage: the queue order and the one-osv-per-package rule,
 >    and that the workflow ran its three tool steps in order. Existing shift tests must still pass.
 > Run npm test at the end.
+
+## [x] T9b: a failed patrol never ends the shift
+
+> Read AGENTS.md first. Robustness for the 7-hour unattended run. In src/shift.js an exception thrown by
+> a patrol (runPatrol, e.g. a network error) or by the per-patrol target update (git fetch/merge, gh) is
+> not caught, so it ends the whole shift. Also src/patrol.js returns undefined findings if the Omega
+> workflow run finishes without running every tool step.
+> 1. src/patrol.js: after runner.run, if findings, decisions or queue is undefined, throw an Error naming
+>    the step that did not run (include the workflow result status if the runner returns one).
+> 2. src/shift.js: wrap each patrol (the target update when patrols > 0, runPatrol and its patrol log)
+>    in try/catch: on error log event `patrol-error` (level error, data.message = first line) and go on
+>    to the normal sleep until the next patrol; never end the shift because of it. Three patrol-errors in
+>    a row still keep going but log `patrol-error` with data.streak. The initial clone at shift start may
+>    still fail the shift (nothing to work on).
+> 3. Tests in test/shift.test.js: a patrol that throws once is logged as patrol-error and the next patrol
+>    runs and fixes its queue. Run npm test at the end.
 
 ## [ ] T9: polish for judges
 

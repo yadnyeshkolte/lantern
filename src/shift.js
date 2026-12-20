@@ -8,12 +8,12 @@ import { createRunLog } from './log.js';
 import { scout as defaultScout } from './agents/scout.js';
 import { triage as defaultTriage } from './agents/triage.js';
 import { runOrResume as defaultRun, inspectCheckpoint } from './workflow.js';
+import { runPatrol } from './patrol.js';
 import { writeMorningReport } from './report/index.js';
 import { isStepDone, list as listFindings } from './ledger.js';
 
 const defaultExec = promisify(execFile);
 const root = fileURLToPath(new URL('..', import.meta.url));
-const severity = { BLOCKER: 0, CRITICAL: 1, MAJOR: 2 };
 const sleepDefault = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const istDate = (date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
 const reportBoundary = (after, at) => {
@@ -66,15 +66,8 @@ export async function runShift(options = {}) {
     }
     do {
       if (stopping) break;
-      const findings = await scout({ projectKey: config.SONAR_TARGET_PROJECT_KEY, directory: dir, log });
-      const decisions = await triage(findings, { log });
-      const decisionMap = new Map(decisions.map((item) => [item.fingerprint, item]));
-      let queue = findings.filter((f) => decisionMap.get(f.fingerprint)?.decision === 'auto-fix');
-      const sonar = queue.filter((f) => f.tool === 'sonar').sort((a, b) => (severity[a.severity] ?? 3) - (severity[b.severity] ?? 3));
-      const osv = queue.filter((f) => f.tool === 'osv').sort((a, b) => (severity[a.severity] ?? 3) - (severity[b.severity] ?? 3));
-      const packageSeen = new Set();
-      queue = [...sonar, ...osv.filter((f) => { if (packageSeen.has(f.package)) return false; packageSeen.add(f.package); return true; })];
-      await log({ event: 'patrol', data: { findings: findings.length, queue: queue.length } });
+      const { findings, queue } = await runPatrol({ directory: dir, projectKey: config.SONAR_TARGET_PROJECT_KEY, log, scout, triage });
+      await log({ event: 'patrol', data: { findings: findings.length, queue: queue.length, workflow: 'lantern-patrol' } });
       state.patrols++;
       let capLogged = false;
       for (const finding of queue) {
