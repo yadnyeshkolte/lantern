@@ -661,6 +661,15 @@ Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start eac
 > reason on FAIL ("no resume line after the kill" / "fingerprint <fp> was run again"). Check with
 > `bash -n scripts/demo-plug.sh` and shellcheck if installed, then `timeout 300 npm test`.
 
+## [x] T9e: SonarQube S2259 in the shift loop
+
+> Read AGENTS.md first. SonarQube rule javascript:S2259 turns the quality gate on main red:
+> src/shift.js line 89, "TypeError can be thrown as 'queue' might be null or undefined here." (from T9b:
+> `let findings; let queue;` are only assigned inside the try). The catch path always `continue`s or
+> `break`s, but make it explicit for the analyser: declare `let findings = []; let queue = [];` and keep
+> the behaviour the same. A real shift is running: do not run `npm run shift` or anything that touches
+> state/, runs/ or reports/. Finish with `timeout 300 npm test`.
+
 ## Backlog from review
 
 - src/shift.js patrol-error: the first-line split uses /\\r?\\n/ (escaped), so a multi-line error is logged whole.

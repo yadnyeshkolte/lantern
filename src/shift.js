@@ -61,7 +61,7 @@ export async function runShift(options = {}) {
     let patrolErrorStreak = 0;
     do {
       if (stopping) break;
-      let findings; let queue;
+      let findings = []; let queue = [];
       try {
         if (state.patrols > 0) {
           await exec('git', ['-C', dir, 'fetch', 'origin', '--prune']);
