@@ -356,7 +356,7 @@ Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start eac
 > For the regex: replace the path pattern with a non-backtracking approach (e.g. split the line
 > on whitespace and take the first token that is a URL or contains '/'), keeping the current tests green.
 
-## [ ] T8: the shift loop (6-hour run)
+## [x] T8: the shift loop (6-hour run)
 
 > Read AGENTS.md and docs/DESIGN.md first. Plan, then build.
 > Create `src/shift.js` with args `--hours <n>` (default 7), `--target <owner/repo>` (default
@@ -408,6 +408,23 @@ Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start eac
 >   `runShift(options)` function; the CLI calls it): cap respected; Sonar before osv; one osv per
 >   package; heartbeat logged; second start with the same id resumes tirionRuns; --once writes the
 >   report once. Run npm test at the end.
+
+## [ ] T8b: keep patrolling after the cap; no gate on empty branches
+
+> Read AGENTS.md first. Review of T8 found three problems for the 6-hour unattended run. Fix them
+> with small changes and extend test/shift.test.js / test/restart.test.js:
+> (1) When tirionRuns reaches the cap, src/shift.js leaves the loop, writes the report and exits,
+> possibly hours before endsAt; the night run must keep patrolling (scan, triage, heartbeats) until
+> endsAt. After the cap, still call runOrResume for findings whose 'fix' step is already done but
+> whose 'gate' is not (gate retries cost no Tirion run), and skip the rest with a `cap-reached`
+> log line once per patrol. Only `--once`, a stop signal, or endsAt end the shift.
+> (2) In src/workflow.js, when the fix result status is `no-change` or `gave-up` (or the fix step
+> is done with one of those), do not run the gate on an empty branch: the gate and record steps
+> record status `no-change` / `gave-up` and the workflow finishes. In src/shift.js, skip findings
+> whose fix step is done with `no-change` or `gave-up` (log `skip fp=... (no-change|gave-up)`).
+> (3) src/shift.js line `queue = queue.filter((f) => !f.steps?.gate?.done)` is dead code (Scout
+> findings carry no steps); remove it.
+> Run npm test at the end.
 
 ## [ ] T9: polish for judges
 

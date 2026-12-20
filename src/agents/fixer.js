@@ -20,9 +20,12 @@ export async function fixFinding(finding, { repoDir, baseBranch, command = 'tiri
   const existing = await git(repoDir, ['worktree', 'list', '--porcelain']);
   if (!existing.includes(`worktree ${worktree}\n`)) {
     const branchExists = await git(repoDir, ['show-ref', '--verify', '--quiet', `refs/heads/${branch}`]).then(() => true, () => false);
+    const remoteExists = !branchExists && await git(repoDir, ['show-ref', '--verify', '--quiet', `refs/remotes/origin/${branch}`]).then(() => true, () => false);
     await git(repoDir, branchExists
       ? ['worktree', 'add', worktree, branch]
-      : ['worktree', 'add', '-b', branch, worktree, baseBranch]);
+      : remoteExists
+        ? ['worktree', 'add', '-b', branch, worktree, `origin/${branch}`]
+        : ['worktree', 'add', '-b', branch, worktree, baseBranch]);
   } else {
     const branches = await git(repoDir, ['-C', worktree, 'branch', '--show-current']);
     if (branches.trim() !== branch) throw new Error(`Worktree ${worktree} is not on ${branch}`);

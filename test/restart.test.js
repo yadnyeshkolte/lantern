@@ -9,6 +9,10 @@ import { upsertFinding } from '../src/ledger.js';
 
 const fixture = new URL('./fixtures/restart-child.mjs', import.meta.url);
 
+// Keep workflow integration coverage isolated from the developer's ledger.
+const ledgerRoot = await mkdtemp(join(tmpdir(), 'lantern-restart-ledger-'));
+process.env.LANTERN_STATE_DIR = ledgerRoot;
+
 test('workflow resumes after a killed fix without repeating completed steps', async () => {
   const root = await mkdtemp(join(tmpdir(), 'lantern-restart-'));
   const checkpointRoot = join(root, 'checkpoints');

@@ -8,6 +8,15 @@ import { list, reopenStep, upsertFinding } from './ledger.js';
 
 const defaultCheckpointRoot = fileURLToPath(new URL('../state/checkpoints/', import.meta.url));
 
+export async function inspectCheckpoint(fp, { checkpointRoot = defaultCheckpointRoot } = {}) {
+  try {
+    const checkpoint = JSON.parse(await readFile(join(resolve(checkpointRoot), `${fp}.json`), 'utf8'));
+    const nodes = ['input', 'fix', 'gate', 'record', 'final'];
+    const completed = new Set(checkpoint.completedNodeIds ?? []);
+    return { phase: checkpoint.phase, nextNode: nodes.find((node) => !completed.has(node)) ?? null };
+  } catch (error) { if (error.code === 'ENOENT') return null; throw error; }
+}
+
 export async function runOrResume(finding, {
   repoDir, baseBranch, fix = fixFinding, gate = gatekeep, log = async () => {},
   checkpointRoot = defaultCheckpointRoot, worktreeRoot,

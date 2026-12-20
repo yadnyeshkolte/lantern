@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
-const ledgerPath = join('state', 'ledger.json');
+const ledgerPath = () => join(process.env.LANTERN_STATE_DIR || 'state', 'ledger.json');
 
 export function fingerprint(finding) {
   const key = ['tool', 'ruleId', 'file', 'normalizedLine', 'package@version']
@@ -18,7 +18,7 @@ export function fingerprint(finding) {
 
 async function readLedger() {
   try {
-    const parsed = JSON.parse(await readFile(ledgerPath, 'utf8'));
+    const parsed = JSON.parse(await readFile(ledgerPath(), 'utf8'));
     return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
   } catch (error) {
     if (error.code === 'ENOENT') return {};
@@ -27,10 +27,11 @@ async function readLedger() {
 }
 
 async function writeLedger(ledger) {
-  await mkdir(dirname(ledgerPath), { recursive: true });
-  const temporary = `${ledgerPath}.tmp`;
+  const path = ledgerPath();
+  await mkdir(dirname(path), { recursive: true });
+  const temporary = `${path}.tmp`;
   await writeFile(temporary, `${JSON.stringify(ledger, null, 2)}\n`, 'utf8');
-  await rename(temporary, ledgerPath);
+  await rename(temporary, path);
 }
 
 export async function upsertFinding(finding) {

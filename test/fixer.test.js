@@ -50,6 +50,18 @@ test('fixer creates a Lantern worktree, commits changes, and skips recorded fixe
   assert.equal((await fixFinding(finding, { repoDir: repo, baseBranch: 'main', command: '/missing', worktreeRoot })).status, 'skipped');
 }));
 
+test('fixer continues a previously pushed remote branch when the local branch is absent', async () => fixture(async ({ root, repo }) => {
+  const fingerprint = '87654321abcdef00';
+  const base = git(repo, 'rev-parse', 'HEAD');
+  git(repo, 'update-ref', 'refs/remotes/origin/lantern/87654321', base);
+  const finding = { fingerprint, title: 'Continue fix', ruleId: 'R8', file: 'app.js' };
+  await upsertFinding(finding);
+  const worktreeRoot = join(root, 'lantern-state', 'worktrees');
+  const result = await fixFinding(finding, { repoDir: repo, baseBranch: 'main', command: await fakeCli(root, 0), worktreeRoot });
+  assert.equal(git(result.worktree, 'branch', '--show-current'), 'lantern/87654321');
+  assert.equal(git(result.worktree, 'rev-parse', 'HEAD^'), git(repo, 'rev-parse', 'refs/remotes/origin/lantern/87654321'));
+}));
+
 test('fixer retries transient outcomes, then records gave-up after two attempts', async () => fixture(async ({ root, repo }) => {
   const retry = { fingerprint: 'aaaaaaaa12345678', title: 'Retry', ruleId: 'R2', file: 'app.js' };
   await upsertFinding(retry);
