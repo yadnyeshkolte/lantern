@@ -426,6 +426,24 @@ Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start eac
 > findings carry no steps); remove it.
 > Run npm test at the end.
 
+## [ ] T8c: covered findings (no duplicate PRs) and shift state saved at start
+
+> Read AGENTS.md first. The recorded kill -9 demo on NodeGoat showed two problems. Fix them with
+> small changes and tests (temp LANTERN_STATE_DIR, fakes, no network):
+> (1) Duplicate PRs: Sonar reports one finding per line (contributions.js:32, :33, :34 eval()),
+> each Fixer run replaced all three lines, so three PRs (#2, #3, #4) made the same change. After the
+> gate returns `opened`, compute the lines the branch changed in base numbering
+> (`git -C <worktree> diff -U0 <base>...HEAD`, parse `@@ -a,b +c,d @@` hunks; b=0 means an insertion
+> at a) and mark every OTHER ledger finding with the same file, a line inside a changed range, and
+> no finished gate step as covered: gate step done with `{status: 'covered', coveredBy: <fp>,
+> url: <pr url>}` and finding `status: 'covered'`, `prUrl`. Log `covered fp=<fp> by=<fp>`. The
+> shift queue skips covered findings (`skip fp=... (covered)`). The Night Clerk lists covered
+> findings under their PR line ("also covers 2 findings: ...") and counts them in the stats.
+> (2) src/shift.js saves the shift state only after the first finding, so a kill during the first
+> Tirion run lost it and the restart logged `shift-start` with a new startedAt. Save the state
+> right after creating it, and log `shift-resume` whenever a state file already existed.
+> Run npm test at the end.
+
 ## [ ] T9: polish for judges
 
 > Read AGENTS.md and docs/DESIGN.md first. Plan, then build.
