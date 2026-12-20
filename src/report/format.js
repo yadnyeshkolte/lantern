@@ -14,7 +14,9 @@ export function buildSections({ shiftId, startedAt, endedAt, reportDate, entries
   const summary = `${fixed.length} fix${fixed.length === 1 ? '' : 'es'} ready; ${needs.length} need${needs.length === 1 ? '' : 's'} you.`;
   const hours = durationText(startedAt, endedAt);
   const runs = tirionRuns ?? events.filter((event) => event.event === 'run' || (event.event === 'resume' && /at step=fix\\b/.test(event.data?.message ?? ''))).length;
-  const urgent = [groups['Leaked secrets'].length ? `${groups['Leaked secrets'].length} leaked secret${groups['Leaked secrets'].length === 1 ? '' : 's'} (rotate it)` : '', groups['Malicious packages'].length ? `${groups['Malicious packages'].length} malicious package${groups['Malicious packages'].length === 1 ? '' : 's'} (remove it)` : ''].filter(Boolean).join(', ');
+  const secretCount = groups['Leaked secrets'].length;
+  const maliciousCount = groups['Malicious packages'].length;
+  const urgent = [secretCount ? `${secretCount} leaked secret${secretCount === 1 ? '' : 's'} (rotate ${secretCount === 1 ? 'it' : 'them'})` : '', maliciousCount ? `${maliciousCount} malicious package${maliciousCount === 1 ? '' : 's'} (remove ${maliciousCount === 1 ? 'it' : 'them'})` : ''].filter(Boolean).join(', ');
   const patrol = lines.length ? lines.join('\n') : 'No patrol events recorded.';
   const covered = entries.filter((entry) => entry.status === 'covered');
   const wentWrong = buildWhatWentWrong(events, entries, targetTestCommand, queued.length);

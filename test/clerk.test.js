@@ -82,6 +82,27 @@ test('major upgrades are grouped and ledger steps supply patrol lines when event
   assert.match(md, /11:30  brace in the codebase/);
 }));
 
+test('most urgent handover wording matches singular and plural finding counts', async () => temp(async (reportsDir) => {
+  const makeEntry = (fingerprint, tool, ruleId, extra = {}) => ({ fingerprint, tool, ruleId, ...extra, steps: { triage: { result: { decision: 'needs-human' } }, triageDone: { completedAt: '2026-12-20T05:00:00Z' } } });
+  const singular = await writeMorningReport({ shiftId: 'urgent-one', startedAt: start, endedAt: end, reportsDir, entries: [makeEntry('s1', 'gitleaks', 'AWS Key'), makeEntry('m1', 'osv', 'MAL-1', { severity: 'MALICIOUS' })], events: [], publish: false });
+  const singularMd = await readFile(singular.markdownPath, 'utf8');
+  assert.match(singularMd, /1 leaked secret \(rotate it\), 1 malicious package \(remove it\)/);
+  assert.match(singularMd, /the key is BURNED, rotate it/);
+  const entries = [
+    ...Array.from({ length: 5 }, (_, i) => makeEntry(`s${i}`, 'gitleaks', `Secret ${i}`)),
+    ...Array.from({ length: 2 }, (_, i) => makeEntry(`m${i}`, 'osv', `MAL-${i}`, { severity: 'MALICIOUS' })),
+    { fingerprint: 'secret-two', tool: 'gitleaks', ruleId: 'GitHub Token', steps: { triage: { result: { decision: 'needs-human' } } } },
+    { fingerprint: 'secret-three', tool: 'gitleaks', ruleId: 'Private Key', steps: { triage: { result: { decision: 'needs-human' } } } },
+    { fingerprint: 'secret-four', tool: 'gitleaks', ruleId: 'Password', steps: { triage: { result: { decision: 'needs-human' } } } },
+    { fingerprint: 'secret-five', tool: 'gitleaks', ruleId: 'Generic Secret', steps: { triage: { result: { decision: 'needs-human' } } } },
+    { fingerprint: 'mal-one', tool: 'osv', ruleId: 'MAL-1', severity: 'MALICIOUS', package: 'bad-one', steps: { triage: { result: { decision: 'needs-human' } } } },
+    { fingerprint: 'mal-two', tool: 'osv', ruleId: 'MAL-2', severity: 'MALICIOUS', package: 'bad-two', steps: { triage: { result: { decision: 'needs-human' } } } },
+  ];
+  const plural = await writeMorningReport({ shiftId: 'urgent-many', startedAt: start, endedAt: end, reportsDir, entries, events: [], publish: false });
+  const pluralMd = await readFile(plural.markdownPath, 'utf8');
+  assert.match(pluralMd, /5 leaked secrets \(rotate them\), 2 malicious packages \(remove them\)/);
+}));
+
 test('more than five needs-human entries link to the dated full report', async () => temp(async (reportsDir) => {
   const entries = Array.from({ length: 7 }, (_, index) => ({ fingerprint: `need-${index}`, title: `Finding ${index}`, file: `src/${index}.js`, steps: { triage: { result: { decision: 'needs-human' }, completedAt: '2026-12-20T05:00:00Z' } } }));
   const result = await writeMorningReport({ shiftId: 'many-needs', startedAt: start, endedAt: end, now: new Date('2026-12-20T12:00:00Z'), reportsDir, entries, events: [], publish: false });

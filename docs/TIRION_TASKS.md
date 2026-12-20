@@ -560,6 +560,14 @@ Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start eac
 > on two CI runs). In both restart tests wait up to 20 s (poll every 25 ms) and give a clear assertion
 > message if it never appears. Run npm test at the end.
 
+## [x] T10e: "rotate them" when there are several secrets
+
+> Read AGENTS.md first. Wording fix in the morning report handover: the "⚠️ Most urgent" line says
+> "5 leaked secrets (rotate it)". Make the pronoun follow the count: "1 leaked secret (rotate it)",
+> "5 leaked secrets (rotate them)"; likewise "1 malicious package (remove it)" / "2 malicious packages
+> (remove them)". The per-item lines under "Leaked secrets" ("the key is BURNED, rotate it") are about
+> one key each and stay as they are. Add a test for the singular and plural lines. Run npm test at the end.
+
 ## [ ] T9: polish for judges
 
 > Read AGENTS.md and docs/DESIGN.md first. Plan, then build.
@@ -571,7 +579,6 @@ Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start eac
 
 ## Backlog from review
 
-- Report handover says "5 leaked secrets (rotate it)": plural should be "rotate them".
 - Scout and the shift loop are plain Node; wrap the patrol (Scout, Triage) as Omega workflow tool steps too, so the whole night runs on Omega.
 
 - (T7d review) `urlOrPath` now keeps trailing punctuation ("research.js."), so a live model that

@@ -1,0 +1,5 @@
+Read AGENTS.md first. Wording fix in the morning report handover: the "⚠️ Most urgent" line says
+"5 leaked secrets (rotate it)". Make the pronoun follow the count: "1 leaked secret (rotate it)",
+"5 leaked secrets (rotate them)"; likewise "1 malicious package (remove it)" / "2 malicious packages
+(remove them)". The per-item lines under "Leaked secrets" ("the key is BURNED, rotate it") are about
+one key each and stay as they are. Add a test for the singular and plural lines. Run npm test at the end.
