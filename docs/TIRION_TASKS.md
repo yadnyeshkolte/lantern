@@ -38,7 +38,7 @@ Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start eac
 > `test/ledger.test.js` proving that a ledger reloaded from disk keeps step state, that fingerprints
 > are stable, and that a half-written tmp file never corrupts the ledger. Use only Node built-ins.
 
-## [ ] T2: Scout and scanners
+## [x] T2: Scout and scanners
 
 > Read AGENTS.md and docs/DESIGN.md first. Plan, then build.
 > Create `src/scanners/sonar.js` (SonarQube Cloud Web API with `SONAR_TOKEN` bearer auth:
@@ -51,6 +51,23 @@ Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start eac
 > package, version, fixedVersion, url}` with fingerprints. Each scanner fails soft: an error
 > becomes a `scanner-error` event in the run log, not a crash. Tests use recorded JSON fixtures in
 > `test/fixtures/`, no network.
+
+## [ ] T2b: fix the Scout bugs found in review (record this)
+
+> Read AGENTS.md first. Review of T2 against a real NodeGoat scan found three bugs. Fix them with the
+> smallest change and add a test for each, using only the fixtures in test/fixtures/ (no network):
+> (1) src/scanners/osv.js emits one finding per alias, so one vulnerability shows up 2-3 times
+> (512 findings instead of about 368). Emit ONE finding per vulnerability id in
+> `package.vulnerabilities`, with `aliases` as an array field; take title, fixedVersion and url from
+> that same vulnerability (not from vulnerabilities[0]); severity from the group that lists its id;
+> MAL- ids stay severity MALICIOUS. Report `file` relative to the scanned repo: osv-scanner runs in
+> Docker with the repo at /src, so strip a leading `/src/`.
+> (2) Sonar findings keep the project key in `file` ("yadnyeshkolte_NodeGoat:app/routes/x.js").
+> Strip everything up to and including the first ':' so `file` is the repo path.
+> (3) src/agents/scout.js has its own findingFingerprint that differs from fingerprint() in
+> src/ledger.js. Delete it and use the ledger's fingerprint() (DESIGN.md: tool|ruleId|file|
+> normalizedLine|package@version, where normalizedLine is the line number or ''), so the Scout and
+> the ledger always agree. Run npm test at the end.
 
 ## [ ] T3: Triage agent on Omega
 
