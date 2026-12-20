@@ -193,7 +193,7 @@ Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start eac
 >   red path returns issues; timeout gives retry-later; the remote guard refuses a wrong origin.
 >   Run npm test at the end.
 
-## [ ] T6: per-finding Omega workflow with checkpoints
+## [x] T6: per-finding Omega workflow with checkpoints
 
 > Read AGENTS.md and docs/DESIGN.md first. Plan, then build.
 > Create `src/workflow.js`: an Omega `defineWorkflow` per finding with steps
@@ -234,6 +234,29 @@ Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start eac
 >   SIGKILLs the child, then resumes in-process with a fast fake and asserts `input` was not re-run,
 >   `fix` ran twice (cut off once), `gate` and `record` once, and a third call is `skipped`.
 >   Use a temp state folder (make the checkpoint folder injectable). Run npm test at the end.
+
+## [ ] T6b: fix the four review bugs in the checkpoint workflow (record this)
+
+> Read AGENTS.md first. Review of T6 found four bugs that would break a long night shift. Fix them
+> with the smallest changes and add tests (fake fix/gate, temp state folder, no network):
+> (1) src/agents/fixer.js: the task text now says `Rule: ${finding.rule}`, but findings carry
+> `ruleId`, so Tirion is told "Rule: unknown". Put back `finding.ruleId`.
+> (2) The Sonar feedback loop never runs. When the gate fails, the 'fix' step is already done
+> (status fixed), so the next fix attempt is `skipped` and the same commit goes to the gate again
+> until gave-up. Add `reopenStep(fp, step)` to src/ledger.js (sets the step to not done, keeps its
+> last result as `previous`). When gatekeep returns `gate-failed`, the workflow's gate step reopens
+> 'fix' and 'gate'. fixFinding must read `lastGateIssues` (and attempts) from the ledger entry
+> (`list()` or a new `getFinding(fp)`), not only from the in-memory finding object, since the shift
+> passes fresh Scout findings. Cap: the existing gateAttempts ≥ 2 → gave-up still ends it.
+> (3) A finished checkpoint means skip forever, even when the record step said `pending`
+> (gate-failed, retry-later, tests-failed). In runOrResume: if the checkpoint phase is `finished`,
+> skip only when the ledger status of the finding is final (`pr-opened` or `gave-up`); otherwise
+> delete the checkpoint and start a fresh run.
+> (4) On resume after a kill during `gate` (or later), the fix tool is not run again, so
+> `fixResult` is undefined and gatekeep gets `worktree: undefined` and throws. Export
+> `worktreeFor(fp, worktreeRoot?)` from fixer.js (the same path fixFinding uses) and have the gate
+> step always use it. Add a restart test that kills during `gate` and resumes.
+> Run npm test at the end.
 
 ## [ ] T7: Night Clerk and the morning report
 

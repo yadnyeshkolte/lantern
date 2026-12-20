@@ -26,7 +26,10 @@ export async function fixFinding(finding, { repoDir, baseBranch, command = 'tiri
     if (branches.trim() !== branch) throw new Error(`Worktree ${worktree} is not on ${branch}`);
   }
 
-  const task = `Fix this security finding with the smallest safe change. Do not run the project's test suite or install dependencies; the Gatekeeper and SonarQube verify the change. Check changed JavaScript files with node --check <file>. Keep the fix to the named file unless it truly needs an import elsewhere; do not format or make unrelated edits.\nFinding: ${finding.title ?? finding.ruleId}\nFile: ${finding.file ?? 'unknown'}\nLine: ${finding.line ?? finding.normalizedLine ?? 'unknown'}\nRule: ${finding.ruleId ?? 'unknown'}`;
+  const sonarIssues = Array.isArray(finding.lastGateIssues) && finding.lastGateIssues.length
+    ? `\nSonarQube gate issues to resolve:\n${finding.lastGateIssues.map((issue) => `- ${issue.rule}: ${issue.message} (${issue.component ?? 'unknown'}:${issue.line ?? 'unknown'})`).join('\n')}`
+    : '';
+  const task = `Fix this security finding with the smallest safe change. Do not run the project's test suite or install dependencies; the Gatekeeper and SonarQube verify the change. Check changed JavaScript files with node --check <file>. Keep the fix to the named file unless it truly needs an import elsewhere; do not format or make unrelated edits.\nFinding: ${finding.title ?? finding.ruleId}\nFile: ${finding.file ?? 'unknown'}\nLine: ${finding.line ?? finding.normalizedLine ?? 'unknown'}\nRule: ${finding.rule ?? 'unknown'}${sonarIssues}`;
   const profile = createShellSubagentProfile({
     command,
     args: ['--prompt', task, '--cd', worktree, '--format', 'result-json', '--timeout', '900', '--prompt-permission-mode', 'fail-on-ask', '--build-provider-profile', 'openai_codex', '--build-base-model', 'gpt-6-luna'],
@@ -58,7 +61,7 @@ export async function fixFinding(finding, { repoDir, baseBranch, command = 'tiri
     }
   }
   await log({ event: 'fix', fingerprint: fp, data: outcome });
-  return { fingerprint: fp, ...outcome };
+  return { fingerprint: fp, worktree, ...outcome };
 }
 
 async function git(cwd, args) {
