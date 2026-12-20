@@ -268,6 +268,49 @@ Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start eac
 > GitHub issue per shift (label `morning-report`) via `gh`, and POST to `DISCORD_WEBHOOK_URL` when it's
 > set. Use the LLM only to phrase the patrol-log lines, with the template as fallback. Never print
 > secret values.
+>
+> Notes (checked on this machine, 2026-12-20):
+> - Ledger entries (`list()` from src/ledger.js) look like `{fingerprint, tool, ruleId, title, severity,
+>   file, line, package, version, fixedVersion, aliases, status?, prUrl?, gateAttempts?,
+>   lastGateIssues?, fixAttempts?, lastFixError?, steps: {triage:{done,result:{decision,reason},
+>   completedAt}, fix:{done,result:{status,commit},completedAt}, gate:{done,result:{status,url,number}},
+>   ...}}`. A real NodeGoat ledger has ~400 entries, 220 of them needs-human, so group and cap.
+> - Run log: `runs/<shift>.jsonl`, one JSON per line `{timestamp, level, agent, event, fingerprint,
+>   data}` (src/log.js). It may be missing; then use the ledger steps' `completedAt` times.
+> - Sections, in this order, always all present (an empty one says so, e.g. "No failures tonight"):
+>   1. Header + one-line summary (as in DESIGN.md).
+>   2. Patrol log: one line per event of this shift (fix/gate outcomes, scanner errors), IST HH:MM
+>      via `Intl.DateTimeFormat('en-GB', {timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit'})`.
+>   3. ✅ Fixed: steps.gate.result.status `opened` (or status `pr-opened`): title, file:line, PR link,
+>      "SonarQube gate: passed".
+>   4. ⚠️ Needs you: triage decision needs-human, grouped: leaked secrets (gitleaks: rule + file:line
+>      only, "the key is BURNED, rotate it"), malicious packages (MAL- ids, "remove it, do not bump"),
+>      major-version upgrades (one line per package with its vulnerability count), other. Show at most
+>      10 lines per group plus "+N more"; the HTML version puts the full lists in <details>.
+>   5. ❌ Failed: gave-up / failed / retry-later / tests-failed / gate-failed with the honest reason
+>      (first line of lastFixError, or the Sonar rules from lastGateIssues).
+>   6. Stats line: patrol duration, findings, fixed, for you, failed, skipped.
+> - Never print a secret value: show only rule, file, line for gitleaks; never copy unknown fields.
+> - Patrol-log phrasing: an Omega agent like src/agents/triage.js. Model = `createLiveModel(OMEGA_LIVE_MODEL)`
+>   when set, else a `functionModel` that returns the template lines unchanged. Validate the model's
+>   output (same number of lines, each still contains its PR URL / file path); otherwise use the
+>   template and log `clerk-fallback`.
+> - Files: `reports/<YYYY-MM-DD>.md` and `.html` (date in IST), resolved from the Lantern repo root
+>   (`new URL('../../reports/', import.meta.url)`), like the worktrees. HTML: one self-contained file,
+>   inline CSS, dark theme, every text value HTML-escaped.
+> - GitHub issue on `REPORT_REPO` (label `morning-report` already exists there): find
+>   `gh issue list --repo $REPORT_REPO --label morning-report --state all --search "<shiftId> in:title"
+>   --json number,title`; if one has the shift id in its title, `gh issue edit <n> --repo ... --body-file`,
+>   else `gh issue create --repo ... --title "🏮 Lantern shift report <shiftId>" --label morning-report
+>   --body-file`. Always pass `--repo`. Discord: only when DISCORD_WEBHOOK_URL is set, POST
+>   `{content}` cut to 1900 characters.
+> - API: `writeMorningReport({ shiftId, startedAt, endedAt, publish = true, exec, fetch, model, now,
+>   reportsDir })` returns `{ markdownPath, htmlPath, issueUrl }`; plus a CLI at the bottom of
+>   src/agents/clerk.js: `node src/agents/clerk.js --shift <id> [--since <iso>] [--no-publish]`.
+> - Tests (test/clerk.test.js): a fixture ledger with one of each kind; the ❌ section is present
+>   with and without failures; HTML escapes `<script>`; a gitleaks entry with a `secret` field never
+>   shows it; a second publish edits the same issue (fake exec); Discord skipped when unset; bad model
+>   output falls back to the template. Run npm test at the end.
 
 ## [ ] T8: the shift loop (6-hour run)
 
