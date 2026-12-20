@@ -58,16 +58,32 @@ export async function runShift(options = {}) {
       await exec('gh', ['repo', 'clone', target, dir]);
     }
     if (state.patrols === 0) await exec('gh', ['repo', 'set-default', target], { cwd: dir });
-    else {
-      await exec('git', ['-C', dir, 'fetch', 'origin', '--prune']);
-      await exec('git', ['-C', dir, 'checkout', config.TARGET_BRANCH]);
-      await exec('git', ['-C', dir, 'merge', '--ff-only', `origin/${config.TARGET_BRANCH}`]);
-      await exec('gh', ['repo', 'set-default', target], { cwd: dir });
-    }
+    let patrolErrorStreak = 0;
     do {
       if (stopping) break;
-      const { findings, queue } = await runPatrol({ directory: dir, projectKey: config.SONAR_TARGET_PROJECT_KEY, log, scout, triage });
-      await log({ event: 'patrol', data: { findings: findings.length, queue: queue.length, workflow: 'lantern-patrol' } });
+      let findings; let queue;
+      try {
+        if (state.patrols > 0) {
+          await exec('git', ['-C', dir, 'fetch', 'origin', '--prune']);
+          await exec('git', ['-C', dir, 'checkout', config.TARGET_BRANCH]);
+          await exec('git', ['-C', dir, 'merge', '--ff-only', `origin/${config.TARGET_BRANCH}`]);
+          await exec('gh', ['repo', 'set-default', target], { cwd: dir });
+        }
+        ({ findings, queue } = await runPatrol({ directory: dir, projectKey: config.SONAR_TARGET_PROJECT_KEY, log, scout, triage }));
+        await log({ event: 'patrol', data: { findings: findings.length, queue: queue.length, workflow: 'lantern-patrol' } });
+        patrolErrorStreak = 0;
+      } catch (error) {
+        patrolErrorStreak++;
+        const message = String(error?.message ?? error).split(/\\r?\\n/, 1)[0];
+        const data = { message };
+        if (patrolErrorStreak >= 3) data.streak = patrolErrorStreak;
+        await log({ event: 'patrol-error', level: 'error', data });
+        await save();
+        if (once || stopping || clock() >= new Date(state.endsAt)) break;
+        const now = clock(); const next = Math.min(new Date(state.endsAt).getTime(), now.getTime() + config.PATROL_INTERVAL_MINUTES * 60000);
+        await sleep(Math.max(0, next - now.getTime()));
+        continue;
+      }
       state.patrols++;
       let capLogged = false;
       for (const finding of queue) {

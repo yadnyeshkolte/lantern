@@ -2,10 +2,11 @@
 
 Keep this short and current. Any agent: read first, update before you stop.
 
-_Last updated: 2026-12-20 (Sun) IST, after T10d fixes_
+_Last updated: 2026-12-20 (Sun) IST, after T9b patrol-resilience fixes_
 
 ## Done
 
+- ✅ T9b: patrol workflow omissions now fail explicitly, and per-patrol errors (including target updates) are logged without ending the shift; added retry coverage. `npm test` passes.
 - ✅ T10d: fixed the Sonar emoji regex and extended restart-test child polling to 20 seconds with explicit timeout assertions. `npm test` passes.
 - ✅ T10c: report overflow links use the report's IST date; added coverage for seven needs-human entries. `npm test` passes.
 - ✅ T8b: capped shifts continue patrols until endsAt, retry eligible gates without spending Tirion runs, and finish no-change/gave-up fixes without gatekeeping. Added shift/restart coverage; `npm test` passes.

@@ -47,6 +47,23 @@ test('shift keeps patrolling after the fix cap until endsAt', async () => {
   } finally { if (old === undefined) delete process.env.LANTERN_STATE_DIR; else process.env.LANTERN_STATE_DIR = old; await rm(dir, { recursive: true, force: true }); }
 });
 
+test('shift continues after a patrol error and fixes the next patrol queue', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'lantern-patrol-retry-'));
+  const old = process.env.LANTERN_STATE_DIR; process.env.LANTERN_STATE_DIR = dir;
+  const targetDir = join(dir, 'targets', 'repo'); await mkdir(join(targetDir, '.git'), { recursive: true });
+  const events = []; const fixed = []; let scans = 0; let instant = new Date('2026-12-20T20:00:00Z');
+  try {
+    await runShift({ shiftId: 'patrol-retry', hours: 1, clock: () => instant, exec: async () => {},
+      scout: async () => { scans++; if (scans === 1) throw new Error('network unavailable\\ndetails'); return [finding('retry-fp', 'sonar', null)]; },
+      triage: async (items) => items.map((f) => ({ fingerprint: f.fingerprint, decision: 'auto-fix' })),
+      runOrResume: async (f) => fixed.push(f.fingerprint), clerk: async () => {},
+      sleep: async () => { instant = new Date('2026-12-20T21:00:00Z'); }, log: async (event) => events.push(event) });
+    assert.equal(events.filter((event) => event.event === 'patrol-error').length, 1);
+    assert.match(events.find((event) => event.event === 'patrol-error').data.message, /^Patrol workflow step 'findings' did not run/);
+    assert.deepEqual(fixed, ['retry-fp']);
+  } finally { if (old === undefined) delete process.env.LANTERN_STATE_DIR; else process.env.LANTERN_STATE_DIR = old; await rm(dir, { recursive: true, force: true }); }
+});
+
 test('shift heartbeat timer logs while work is active', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'lantern-heartbeat-'));
   const old = process.env.LANTERN_STATE_DIR; process.env.LANTERN_STATE_DIR = dir;

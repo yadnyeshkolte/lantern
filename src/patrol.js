@@ -51,7 +51,13 @@ export async function runPatrol({ directory, projectKey, log = async () => {}, s
     }),
   };
   const runner = new AgentWorkflowRunner({ runtime });
-  await runner.run(workflow, { input: {} });
+  const result = await runner.run(workflow, { input: {} });
+  for (const [name, value] of [['findings', findings], ['decisions', decisions], ['queue', queue]]) {
+    if (value === undefined) {
+      const status = result?.status === undefined ? '' : ` (workflow status: ${result.status})`;
+      throw new Error(`Patrol workflow step '${name}' did not run${status}`);
+    }
+  }
   return { findings, decisions, queue };
 }
 

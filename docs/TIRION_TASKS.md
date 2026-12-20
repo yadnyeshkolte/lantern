@@ -616,6 +616,8 @@ Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start eac
 
 ## Backlog from review
 
+- src/shift.js patrol-error: the first-line split uses /\\r?\\n/ (escaped), so a multi-line error is logged whole.
+
 
 - (T7d review) `urlOrPath` now keeps trailing punctuation ("research.js."), so a live model that
   drops the full stop would trip the fallback; strip trailing `.,;:)` from the token.
