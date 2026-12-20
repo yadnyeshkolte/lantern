@@ -568,6 +568,27 @@ Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start eac
 > (remove them)". The per-item lines under "Leaked secrets" ("the key is BURNED, rotate it") are about
 > one key each and stay as they are. Add a test for the singular and plural lines. Run npm test at the end.
 
+## [ ] T9a: the patrol runs as an Omega workflow
+
+> Read AGENTS.md first. Task T9a: run the patrol itself on Omega, so every step of the night is an Omega
+> agent or workflow. Today src/shift.js calls scout() and triage() directly; the per-finding fix → gate →
+> record path already runs as an Omega workflow in src/workflow.js (AgentWorkflowRunner, defineTool,
+> rt.tools.register, nodes [{id,kind:'input'|'tool'|'output',config:{tool}}], edges [{id,source,target}];
+> a tool node's input is the previous tool-result envelope, so close over values instead of reading input).
+> 1. New src/patrol.js exporting `runPatrol({ directory, projectKey, log, scout, triage })`: builds an Omega
+>    workflow `lantern-patrol` (input → scout → triage → queue → output) with three tools registered on an
+>    OmegaRuntime: `scout` (calls the scout agent, stores findings), `triage` (calls the triage agent, stores
+>    decisions), `queue` (the current queue rules moved out of shift.js unchanged: auto-fix only, Sonar first
+>    by severity BLOCKER/CRITICAL/MAJOR, at most one osv finding per package). Run it with
+>    AgentWorkflowRunner and return { findings, decisions, queue }. No checkpoint file is needed for the
+>    patrol (a killed patrol simply runs again; it is read-only).
+> 2. src/shift.js uses runPatrol instead of calling scout/triage and building the queue itself; keep the
+>    injectable scout/triage options and pass them through. The `patrol` log event gains
+>    data.workflow = 'lantern-patrol'.
+> 3. Test in test/patrol.test.js with fake scout/triage: the queue order and the one-osv-per-package rule,
+>    and that the workflow ran its three tool steps in order. Existing shift tests must still pass.
+> Run npm test at the end.
+
 ## [ ] T9: polish for judges
 
 > Read AGENTS.md and docs/DESIGN.md first. Plan, then build.
@@ -579,7 +600,6 @@ Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start eac
 
 ## Backlog from review
 
-- Scout and the shift loop are plain Node; wrap the patrol (Scout, Triage) as Omega workflow tool steps too, so the whole night runs on Omega.
 
 - (T7d review) `urlOrPath` now keeps trailing punctuation ("research.js."), so a live model that
   drops the full stop would trip the fallback; strip trailing `.,;:)` from the token.
