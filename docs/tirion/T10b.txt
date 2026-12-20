@@ -1,0 +1,32 @@
+Read AGENTS.md first. Review of T10 (dry run on the real demo-kill shift) found these bugs. Fix them
+with small changes and make the tests catch each one:
+(1) Literal backslash-n: src/report/format.js joins with '\\n' (two characters) in `header`,
+renderMarkdown and formatNeeds, and src/report/index.js does the same for the Discord content, so the
+Markdown issue and Discord show "\n". Use real newlines. Test: rendered Markdown and Discord content
+contain no backslash followed by n.
+(2) Restarts missing. The run log of a restart looks like: shift-start, patrol, run fp=A, then (process
+killed) shift-start or shift-resume, patrol, skip, resume fp=A with data.message "resume fp=<fp> at
+step=fix". Treat every shift-start/shift-resume after the first as a restart. "Stopped at" is the
+timestamp of the last event before it (the time Lantern went quiet), "resumed at" its own timestamp;
+the picked-up finding is the next `resume` event: title from the ledger entry with that fingerprint,
+step from `at step=(\w+)` in data.message. Line: "Lantern was stopped at 13:38 IST and restarted at
+13:38; it picked up <title> at step fix without redoing finished work."
+(3) cap-reached data is { tirionRuns, maxRuns }: say "Hit the cap of <maxRuns> Tirion runs at <time>;
+<N> auto-fix findings wait for the next shift" where N = the report's queued count. Once per shift.
+(4) covered events carry no number/count: build the line from the ledger instead, once per covering
+PR: group entries with status 'covered' by steps.gate.result.coveredBy and url; "PR #2 also fixes 5
+findings on the same lines (one Sonar finding per line)". PR number from the url.
+(5) Tirion runs: use tirionRuns from state/shifts/<shiftId>.json (LANTERN_STATE_DIR) when it exists,
+else count `run` events plus `resume` events at step fix.
+(6) Handover: add the "⚠️ Most urgent" line when there are leaked secrets or malicious packages
+("1 leaked secret (rotate it), 1 malicious package (remove it)"); the "❌" line summarises What went
+wrong in words (restarts, failed/gave-up fixes, cap) and is left out when only the honesty line is
+there; drop "0 failed items". Remove the odd `summary` pluralisation (`need${...?'':''}`).
+(7) "+N more (full list in reports/<date>.html)": put the real date in, not "<date>".
+(8) Voice script: only facts from the handover; drop the fixed filler sentences ("Thank you for
+keeping…", "rotate any exposed credentials" unless there is a leaked secret); turn "PR #1, #2" into
+"pull requests 1 and 2" with no '#' left; keep the sign-off line.
+(9) test/clerk.test.js: the fake exec writes 'mp3 bytes' to args.at(-1) for every command, so the
+`gh issue list` call created a file named "number,title,state" in the repo. Only write for the
+edge-tts command, and only inside the temp dir.
+Run npm test at the end.
