@@ -367,6 +367,47 @@ Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start eac
 > every 5 minutes. On SIGINT/SIGTERM it finishes writing state and exits. The Night Clerk runs at
 > the end, or at `REPORT_AT` (default 06:00 IST). Restarting with the same `--shift-id` resumes the
 > shift.
+>
+> Notes (checked on this machine, 2026-12-20; the owner approved a cap of 10 Tirion runs per shift):
+> - At startup `process.chdir()` to the Lantern repo root (`fileURLToPath(new URL('..', import.meta.url))`),
+>   so the ledger (`state/`), run logs (`runs/`) and scanner scripts (`scripts/`) resolve the same
+>   way whoever starts the shift. Set the config default of MAX_TIRION_RUNS_PER_SHIFT to 10
+>   (`.env` and `.env.example` already say 10). Add `--max-runs <n>`, `--shift-id <id>` (default:
+>   the IST date the shift starts, YYYY-MM-DD) and `--no-publish` flags.
+> - Tests leak into the real ledger: test/restart.test.js wrote `restart-1234567890` etc. into
+>   `state/ledger.json`. Make src/ledger.js read its folder from `process.env.LANTERN_STATE_DIR`
+>   (default `state`), and make every test that touches the ledger set it to a temp folder.
+> - Target clone: `state/targets/<repo name>`. First time: `gh repo clone $TARGET_REPO <dir>`, then
+>   `gh repo set-default $TARGET_REPO` inside it. Later: `git -C <dir> fetch origin --prune`, then
+>   `git -C <dir> checkout $TARGET_BRANCH` and `git -C <dir> merge --ff-only origin/$TARGET_BRANCH`.
+>   Scout gets `{ projectKey: SONAR_TARGET_PROJECT_KEY, directory: <dir>, log }`; runOrResume gets
+>   `{ repoDir: <dir>, baseBranch: TARGET_BRANCH, log }`.
+> - Fixer: when `origin/lantern/<fp8>` exists but no local branch, create the worktree branch from
+>   `origin/lantern/<fp8>` (not from the base), so an earlier pushed fix is continued, never
+>   overwritten (a non-fast-forward push would fail). Add a test.
+> - Queue per patrol: triage decision auto-fix and no finished 'gate' step. Order: Sonar findings
+>   first (BLOCKER, CRITICAL, MAJOR, then the rest), then osv. For osv take at most ONE finding per
+>   package per patrol (the one with the highest severity), because one dependency bump fixes all
+>   of that package's advisories; the others stay queued. Stop when the shift's Tirion runs reach
+>   the cap. A Tirion run = a runOrResume call whose fix step was not already done.
+> - Shift state `state/shifts/<shiftId>.json` (atomic): `{shiftId, startedAt, endsAt, tirionRuns,
+>   patrols, reportWritten}`. Restarting with the same id keeps startedAt, endsAt and tirionRuns.
+>   endsAt = the earlier of startedAt + hours and the next REPORT_AT (IST). At endsAt (or after
+>   `--once`) run the Night Clerk (writeMorningReport with shiftId, startedAt, endedAt, publish
+>   unless --no-publish), set reportWritten, exit 0.
+> - Log lines (run log + console) that the kill -9 demo relies on: `shift-start` / `shift-resume`
+>   (with tirionRuns so far), `patrol` (findings, queue size), `skip fp=<fp> (done)` when a finding's
+>   checkpoint/ledger says it is finished, `resume fp=<fp> at step=<node>` when a checkpoint exists
+>   (add a small `inspectCheckpoint(fp)` helper to src/workflow.js returning the phase and the next
+>   node), `run fp=<fp>` for a fresh start, and `heartbeat` every HEARTBEAT_MINUTES with counts —
+>   also while a long Tirion run or gate wait is in progress (use setInterval, unref it).
+> - SIGINT/SIGTERM: stop starting new work, wait for the current atomic write (no new runOrResume),
+>   log `shift-stop`, exit 0; checkpoints let the next start resume. Never swallow errors silently:
+>   a failed finding is logged (`finding-error`) and the loop continues.
+> - test/shift.test.js with injected scout, triage, runOrResume, clerk, clock and sleep (export a
+>   `runShift(options)` function; the CLI calls it): cap respected; Sonar before osv; one osv per
+>   package; heartbeat logged; second start with the same id resumes tirionRuns; --once writes the
+>   report once. Run npm test at the end.
 
 ## [ ] T9: polish for judges
 
