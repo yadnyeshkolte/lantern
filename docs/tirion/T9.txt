@@ -1,6 +1,27 @@
-Read AGENTS.md and docs/DESIGN.md first. Plan, then build.
-Add `npm run demo:plug` (starts a shift, kills it with SIGKILL during a fix, restarts it and prints
-the skip/resume lines) and a `docs/RUNBOOK.md`, and make sure the SonarQube gate is green on `main`.
-Also add an `npm run coverage` script (`node --test --experimental-test-coverage --test-reporter=lcov
---test-reporter-destination=coverage/lcov.info`). Note: SonarQube Cloud Automatic Analysis does not
-import coverage; that needs CI-based analysis (see docs/STATUS.md).
+Read AGENTS.md and docs/DESIGN.md first. Task T9: tools for someone trying Lantern for the first time.
+IMPORTANT: a real night shift is running right now from this repo (state/, runs/, the NodeGoat fork).
+Do NOT run `npm run shift`, the new demo script, or anything that pushes, opens PRs or touches state/,
+runs/ or reports/. Only write files and run `npm test` (tests use temp dirs).
+1. scripts/demo-plug.sh + `npm run demo:plug`: the pull-the-plug test in one command. Takes an optional
+   shift id (default demo-plug-<YYYYmmdd-HHMM>). Starts `node src/shift.js --shift-id <id> --once
+   --max-runs 2 --no-publish` in its own process group (setsid) with output to runs/<id>.out, waits
+   (up to 10 min) until runs/<id>.jsonl has a "run" event, waits 15 s more so Tirion is mid-fix, then
+   `kill -9 -- -<pgid>` (the whole group, Tirion included), prints the checkpoint files in
+   state/checkpoints/, restarts the same command and waits for it to exit, then prints from the jsonl,
+   in order and with IST times, every shift-start/shift-resume, skip, run, resume, fix and gate line,
+   and finally "PASS" if a `resume ... at step=` line came after the kill and no fingerprint that had a
+   finished fix before the kill got a new `run` line, else "FAIL" and exit 1. Bash with `set -euo
+   pipefail`; jq is installed. Header comment says it uses the configured TARGET_REPO and can open a
+   real PR on it.
+2. docs/RUNBOOK.md (plain, short): what you need; start a night (`npm run shift -- --hours 7`; block
+   sleep with `systemd-inhibit --what=sleep:idle:handle-lid-switch`); what the log lines mean
+   (shift-start/resume, patrol, skip, run, resume, fix, gate, covered, cap-reached, heartbeat,
+   patrol-error, finding-error); stop it cleanly (Ctrl+C / SIGTERM finishes the current step) or hard
+   (kill -9) and restart with the same --shift-id; where things live (state/ledger.json,
+   state/checkpoints, state/shifts, state/worktrees, runs/, reports/); the morning report (issue on
+   REPORT_REPO, Discord with a voice note, reports/<date>.html); every .env setting from .env.example
+   with one line each; troubleshooting (SonarQube gate pending, Tirion exit 75 means retry later,
+   gave-up after 2 rounds, cleaning old worktrees with `git worktree prune`).
+3. package.json: add "demo:plug": "bash scripts/demo-plug.sh" and "coverage": "node --test
+   --experimental-test-coverage --test-reporter=lcov --test-reporter-destination=coverage/lcov.info
+   test/*.test.js"; add coverage/ to .gitignore. Run `bash -n scripts/demo-plug.sh` and npm test.
