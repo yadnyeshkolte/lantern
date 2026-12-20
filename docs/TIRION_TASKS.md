@@ -107,6 +107,23 @@ Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start eac
 > unrelated changes. Commit with a message `fix(security): <title> [lantern <fp8>]`. Map exit
 > codes: 0 → fixed, 75 → retry-later, other → failed with stderr tail. Make the command
 > injectable so tests use a fake CLI script instead of real Tirion.
+>
+> Notes (checked against @future-agi/omega-core 1.5.0 on this machine):
+> `import { CommandSubagentRunner, createShellSubagentProfile, LocalSandbox } from '@future-agi/omega-core'`.
+> `const result = await new CommandSubagentRunner().run({ profile, task, sandbox: new LocalSandbox({ root: worktree }), cwd: worktree })`
+> runs `profile.command` with `profile.args`; `task` arrives on the child's stdin. The result has
+> `status`, `exitCode`, `stdout`, `stderr`, `timedOut`, `durationMs`. Pass the task text inside the
+> args as well (`--prompt <task>`), since tirion reads the prompt from its arguments.
+> Signature: `fixFinding(finding, { repoDir, baseBranch, command = 'tirion', log })` where `repoDir` is
+> a local clone of the target repo; create the worktree with `git -C <repoDir> worktree add` (reuse it
+> and its branch if they already exist). Always add `--build-provider-profile openai_codex
+> --build-base-model gpt-6-luna` to the tirion args (AGENTS.md: never the claude_code provider).
+> If tirion exits 0 but `git status --porcelain` in the worktree is empty, the result is
+> `no-change`, not `fixed`. Commit with `git -C <worktree> commit -am`-style plain git (new files
+> added too); never push (pushing is the Gatekeeper's job, T5). Record the outcome with the ledger's
+> `markStep(fp, 'fix', {...})` and skip findings whose 'fix' step is already done. Tests: create a
+> temp git repo, use a fake CLI script that edits a file and exits 0 / 75 / 1, and check branch,
+> commit message, result mapping and the skip. Run npm test at the end.
 
 ## [ ] T5: Gatekeeper and the SonarQube gate
 
