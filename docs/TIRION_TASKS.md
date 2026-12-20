@@ -147,7 +147,7 @@ Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start eac
 > tests. Also: if Tirion already committed, a clean `git status` does not mean no change; compare
 > HEAD with the base branch before deciding `no-change`. Run npm test at the end.
 
-## [ ] T5: Gatekeeper and the SonarQube gate
+## [x] T5: Gatekeeper and the SonarQube gate
 
 > Read AGENTS.md and docs/DESIGN.md first. Plan, then build.
 > Create `src/agents/gatekeeper.js`: run the target's tests if present, push the branch, then

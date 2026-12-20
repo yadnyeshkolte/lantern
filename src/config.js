@@ -15,6 +15,7 @@ const number = (name, fallback) => {
 export const config = Object.freeze({
   TARGET_REPO: process.env.TARGET_REPO || 'yadnyeshkolte/NodeGoat',
   TARGET_BRANCH: process.env.TARGET_BRANCH || 'master',
+  TARGET_TEST_COMMAND: process.env.TARGET_TEST_COMMAND || '',
   SONAR_HOST_URL: process.env.SONAR_HOST_URL || 'https://sonarcloud.io',
   SONAR_TOKEN: process.env.SONAR_TOKEN || '',
   SONAR_ORGANIZATION: process.env.SONAR_ORGANIZATION || 'yadnyeshkolte',
