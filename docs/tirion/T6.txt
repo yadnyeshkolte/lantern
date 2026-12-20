@@ -6,3 +6,34 @@ Create `src/workflow.js`: an Omega `defineWorkflow` per finding with steps
 checkpoint and otherwise starts fresh. Add `test/restart.test.js`: spawn a child that runs a
 workflow with a fake Tirion that hangs, SIGKILL it during `fix`, resume in the test process,
 and assert finished steps ran exactly once.
+
+Notes (checked against @future-agi/omega-core 1.5.0 on this machine with a real kill -9):
+- `import { OmegaRuntime, AgentWorkflowRunner, defineTool } from '@future-agi/omega-core'`.
+  There is no need for `defineWorkflow`; a plain object works:
+  `{ id: 'finding', name: 'finding', nodes: [{id:'input',kind:'input'}, {id:'fix',kind:'tool',config:{tool:'fix'}}, {id:'gate',kind:'tool',config:{tool:'gate'}}, {id:'record',kind:'tool',config:{tool:'record'}}, {id:'final',kind:'output'}], edges: [{id:'e1',source:'input',target:'fix'}, ...] }`.
+- Steps are tools: `rt.tools.register(defineTool({ name: 'fix', description: '...', inputSchema: { type: 'object' }, async execute(input) { ... return jsonValue; } }))`.
+  A tool node's `input` is the previous node's tool-result envelope, so build the tools per finding
+  (closures over the finding and the options) and ignore `input`. Return plain JSON.
+- `new AgentWorkflowRunner({ runtime: rt, onCheckpoint: (cp) => save(cp) })`; `onCheckpoint` gets
+  `{ phase: 'after_superstep'|'waiting'|'failed'|'finished', completedNodeIds, ... }` after every step.
+  Save it atomically (tmp + rename) to `state/checkpoints/<fp>.json` (resolve from the Lantern repo
+  root, like the worktrees). `runner.run(wf, { input: { fingerprint } })` starts;
+  `runner.resume(wf, { input: { fingerprint } }, { checkpoint })` continues: completed steps are not
+  run again, the step that was cut off runs again. Omega warns OMEGA_WORKFLOW_TOOL_JOURNAL_ABSENT
+  ("tool calls re-run on resume"): that is expected, because fixFinding and gatekeep are already
+  idempotent through the ledger and gh PR reuse. A checkpoint with phase `finished` means: skip.
+- Keep the graph linear (input → fix → gate → record → final). Do not build the retry loop into
+  the graph: fixFinding and gatekeep already keep their steps open with attempt counters, so a
+  finding whose fix or gate did not finish is simply run again on the next patrol (T8). When the
+  gate returns `gate-failed`, the `gate` tool passes `lastGateIssues` to the next fix attempt by
+  storing them on the finding; extend fixFinding's task text to list those Sonar issues when present.
+  The `record` step marks the finding's overall status in the ledger (`pr-opened`, `gave-up`,
+  `pending`) with the PR URL.
+- API: `runOrResume(finding, { repoDir, baseBranch, fix = fixFinding, gate = gatekeep, log })`,
+  with fix/gate injectable for tests. The worktree path comes from the Fixer's result
+  (add `worktree` to fixFinding's returned outcome if it is missing).
+- test/restart.test.js: a child script (test/fixtures/restart-child.mjs) runs runOrResume with a
+  fake `fix` that appends to a calls file then hangs; the test waits until the fix has started,
+  SIGKILLs the child, then resumes in-process with a fast fake and asserts `input` was not re-run,
+  `fix` ran twice (cut off once), `gate` and `record` once, and a third call is `skipped`.
+  Use a temp state folder (make the checkpoint folder injectable). Run npm test at the end.
