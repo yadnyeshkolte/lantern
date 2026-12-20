@@ -1,0 +1,56 @@
+Read AGENTS.md first. Task T10: make the Night Clerk's morning report short, honest and easy to
+read, add a Discord message with a voice note, and make the HTML page a one-page dashboard.
+Keep the existing sections and behaviour (issue reuse, ledger reading, patrol-log phrasing through
+Omega). Change src/report/*.js, src/agents/clerk.js, src/config.js and tests only.
+
+Checked on this machine (use exactly):
+- Node 24: global fetch, FormData and Blob exist.
+- edge-tts is a CLI on PATH: `edge-tts --voice en-US-AndrewNeural --text "<script>" --write-media <file.mp3>`
+  (exit 0 and a non-empty mp3 on success). It needs the network; it may be missing or fail.
+- Discord webhook with a file: POST multipart/form-data to DISCORD_WEBHOOK_URL with field
+  `payload_json` = JSON.stringify({ content }) and field `files[0]` = new Blob([mp3Bytes], { type: 'audio/mpeg' })
+  with filename `lantern-<date>.mp3`. Without a file, keep the JSON post. Discord `content` max 2000 chars.
+- Shift state: state/shifts/<shiftId>.json has { startedAt, endsAt, tirionRuns, patrols } (LANTERN_STATE_DIR
+  overrides "state"). Run log: runs/<shiftId>.jsonl, one JSON event per line; events used below:
+  shift-start, shift-resume, shift-stop, patrol, run, resume, fix, gate, covered, cap-reached,
+  finding-error, scanner-error, heartbeat, clerk-fallback. A shift-resume after an earlier event
+  means Lantern was stopped and restarted; the next `resume` line says which step it picked up at.
+
+1. Handover at the top (Markdown, HTML, Discord and voice all start from the same facts), at most
+   5 short lines, in the Night Clerk's voice, for example:
+   "🏮 Good morning. 7h on patrol, 398 findings checked, 10 Tirion runs.
+    ✅ 4 fixes ready for review, each passed the SonarQube gate (PR #1, #2, …).
+    ⚠️ Most urgent: 1 leaked secret (rotate it), 1 malicious package.
+    ❌ What went wrong: I was stopped once and resumed; 1 fix failed the gate twice and I gave up.
+    👉 214 more items need a human; the full list is below."
+   Never pick the words with a model; build them from counts. Leave a line out when it has nothing to say.
+2. New section "🩹 What went wrong" right after the handover, always present, built from the run log
+   and ledger: each restart ("stopped at 13:38 IST, resumed at 13:38, picked up <title> at step fix"),
+   finding-error and scanner-error lines, fixes that failed or were retried later (with the first line
+   of the reason), gate-failed rounds sent back to Tirion, gave-up findings, cap-reached ("hit the cap of
+   N Tirion runs at 03:10; X findings wait for the next shift"), covered findings ("PR #2 also fixes N
+   findings on the same lines"), and one fixed honesty line about what Lantern did not check:
+   "Fixes were syntax-checked (node --check) and checked by SonarQube; the target's own test suite was
+   not run" — only when TARGET_TEST_COMMAND is empty, otherwise say which command ran. If nothing went
+   wrong apart from that, say "Nothing else went wrong tonight."
+3. Shorter body: Patrol log goes to the end, inside <details> in Markdown and HTML (GitHub renders
+   <details>). "Needs you" shows at most 5 lines per group in Markdown with "+N more (full list in
+   reports/<date>.html)"; HTML keeps the full list but collapsed after 5. Rename "Show all N findings"
+   to "Show N more". In HTML, URLs in any line become clickable links (escape everything else).
+4. HTML dashboard: below the title, a row of number tiles: Fixed, Needs you, Failed, Tirion runs,
+   Hours on patrol; then the handover, the voice note as <audio controls src="<date>.mp3"> when the mp3
+   exists, What went wrong, Fixed, Needs you, Failed, Patrol log. Same dark theme, readable on a phone.
+5. Voice note: a 20-45 second spoken script (no emoji, no URLs, no file paths, no secret values; spell
+   "PR" as "pull request") built from the handover facts, ending with "That's the handover. Lantern,
+   signing off." Write reports/<date>.mp3 by running edge-tts through the injectable `exec` with
+   voice from config REPORT_VOICE (default en-US-AndrewNeural); VOICE_NOTE=off disables it. If edge-tts
+   is missing or fails, log event `voice-note-skipped` with the reason and carry on; the report must
+   never fail because of the voice note. Return voicePath (or null).
+6. Discord: post only the handover + up to 5 "What went wrong" lines + the issue URL, under 2000 chars,
+   with the mp3 attached when present. If Discord fails, log `discord-failed` with the HTTP status and
+   still return normally (the issue is the main copy).
+7. clerk.js CLI: add `--no-voice`. Print the paths it wrote and the issue URL.
+Tests (fakes only, no network, temp dirs): handover lines for a night with and without problems; a
+restart in the run log shows in What went wrong; Discord multipart body has payload_json and files[0]
+when an mp3 exists and JSON otherwise, content <= 2000; edge-tts failure gives voice-note-skipped and
+the report still writes; HTML links are clickable and other text stays escaped. Run npm test at the end.
