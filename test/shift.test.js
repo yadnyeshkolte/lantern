@@ -13,17 +13,19 @@ test('shift orders sonar first, coalesces osv packages, respects cap, and writes
   process.env.LANTERN_STATE_DIR = join(dir, 'ledger');
   const targetDir = join(dir, 'targets', 'repo');
   await mkdir(join(targetDir, '.git'), { recursive: true });
-  const calls = []; const reports = []; let instant = new Date('2026-12-20T20:00:00Z');
+  const calls = []; const reports = []; const events = []; let instant = new Date('2026-12-20T20:00:00Z');
   const findings = [finding('o1', 'osv', 'a', 'CRITICAL'), finding('s1', 'sonar', null, 'MAJOR'), finding('o2', 'osv', 'a', 'BLOCKER'), finding('s2', 'sonar', null, 'CRITICAL'), finding('o3', 'osv', 'b')];
   const common = { shiftId: 'shift-test', hours: 1, maxRuns: 2, once: true, clock: () => instant,
     exec: async () => ({}), scout: async () => findings, triage: async (items) => items.map((f) => ({ fingerprint: f.fingerprint, decision: 'auto-fix' })),
-    runOrResume: async (f) => calls.push(f.fingerprint), clerk: async (o) => reports.push(o), sleep: async () => {}, log: async () => {} };
+    runOrResume: async (f) => calls.push(f.fingerprint), clerk: async (o) => reports.push(o), sleep: async () => {}, log: async (event) => events.push(event.event) };
   try {
     await runShift(common);
+    assert.ok(events.includes('shift-start'));
     assert.deepEqual(calls, ['s2', 's1']);
     assert.equal(reports.length, 1);
     instant = new Date('2026-12-20T20:01:00Z');
     await runShift(common);
+    assert.ok(events.includes('shift-resume'));
     assert.equal(reports.length, 1);
   } finally { if (old === undefined) delete process.env.LANTERN_STATE_DIR; else process.env.LANTERN_STATE_DIR = old; await rm(dir, { recursive: true, force: true }); }
 });

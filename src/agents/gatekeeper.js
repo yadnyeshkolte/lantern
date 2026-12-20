@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { config as defaultConfig } from '../config.js';
-import { isStepDone, markStep, upsertFinding } from '../ledger.js';
+import { isStepDone, list as listFindings, markStep, upsertFinding } from '../ledger.js';
 
 const execFileAsync = promisify(execFile);
 const defaultExec = async (cmd, args, { cwd } = {}) => {
@@ -76,6 +76,15 @@ export async function gatekeep(finding, {
         if (pr.isDraft !== false) await run('gh', ['pr', 'ready', String(pr.number), '--repo', config.TARGET_REPO]);
         const outcome = { status: 'opened', url: pr.url, number: pr.number };
         await markStep(fp, 'gate', outcome);
+        const changed = await run('git', ['diff', '-U0', `${baseBranch}...HEAD`]);
+        for (const covered of await listFindings()) {
+          if (covered.fingerprint === fp || covered.file !== finding.file || await isStepDone(covered.fingerprint, 'gate')) continue;
+          if (!changedRanges(changed).some((range) => range.file === covered.file && coveredLine(covered.line ?? covered.normalizedLine, range))) continue;
+          const coveredOutcome = { status: 'covered', coveredBy: fp, url: pr.url };
+          await upsertFinding({ ...covered, status: 'covered', prUrl: pr.url });
+          await markStep(covered.fingerprint, 'gate', coveredOutcome);
+          await log({ event: 'covered', fingerprint: covered.fingerprint, data: { message: `covered fp=${covered.fingerprint} by=${fp}` } });
+        }
         await log({ event: 'gate', fingerprint: fp, data: outcome });
         return { fingerprint: fp, ...outcome };
       }
@@ -123,6 +132,22 @@ function prBody(finding, projectKey, prNumber) {
   const line = finding.line ?? finding.normalizedLine ?? 'unknown';
   return `Finding: ${finding.title ?? finding.ruleId}\nRule: ${finding.ruleId ?? 'unknown'}\nFile: ${finding.file ?? 'unknown'}:${line}\nSonarQube: https://sonarcloud.io/project/issues?id=${encodeURIComponent(projectKey)}&pullRequest=${prNumber ?? ''}\n\nOpened by Lantern's night shift. This draft needs a human review.`;
 }
+function changedRanges(diff) {
+  const ranges = [];
+  let file;
+  for (const line of diff.split(/\r?\n/)) {
+    if (line.startsWith('+++ b/')) file = line.slice(6);
+    else if (line.startsWith('@@ ')) {
+      const match = line.match(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/);
+      if (match && file) {
+        const start = Number(match[1]); const count = Number(match[2] ?? 1);
+        ranges.push({ file, start, end: count === 0 ? start : start + count - 1 });
+      }
+    }
+  }
+  return ranges;
+}
+function coveredLine(line, range) { return Number.isInteger(Number(line)) && Number(line) >= range.start && Number(line) <= range.end; }
 function escapeRegex(value) { return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
 
 export default gatekeep;

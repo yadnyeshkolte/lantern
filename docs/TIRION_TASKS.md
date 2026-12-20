@@ -426,7 +426,7 @@ Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start eac
 > findings carry no steps); remove it.
 > Run npm test at the end.
 
-## [ ] T8c: covered findings (no duplicate PRs) and shift state saved at start
+## [x] T8c: covered findings (no duplicate PRs) and shift state saved at start
 
 > Read AGENTS.md first. The recorded kill -9 demo on NodeGoat showed two problems. Fix them with
 > small changes and tests (temp LANTERN_STATE_DIR, fakes, no network):

@@ -80,6 +80,17 @@ test('major upgrades are grouped and ledger steps supply patrol lines when event
   assert.match(md, /11:30  brace in the codebase/);
 }));
 
+test('covered findings appear under their PR and in stats', async () => temp(async (reportsDir) => {
+  const entries = [
+    { fingerprint: 'pr', title: 'Primary', file: 'src/a.js', line: 4, steps: { gate: { result: { status: 'opened', url: 'https://github.com/x/y/pull/12' }, completedAt: '2026-12-20T05:00:00Z' } } },
+    { fingerprint: 'covered', status: 'covered', title: 'Sibling', file: 'src/a.js', line: 5, steps: { gate: { result: { status: 'covered', coveredBy: 'pr', url: 'https://github.com/x/y/pull/12' }, completedAt: '2026-12-20T05:01:00Z' } } },
+  ];
+  const result = await writeMorningReport({ shiftId: 'covered', startedAt: start, endedAt: end, reportsDir, entries, events: [], publish: false });
+  const md = await readFile(result.markdownPath, 'utf8');
+  assert.match(md, /also covers 1 finding: Sibling \(src\/a\.js:5\)/);
+  assert.match(md, /1 covered/);
+}));
+
 test('invalid model output falls back to the template', async () => temp(async (reportsDir) => {
   const logged = [];
   const result = await writeMorningReport({ shiftId: 's3', startedAt: start, endedAt: end, reportsDir, entries: fixture(), events: [{ timestamp: start, event: 'gate', fingerprint: 'fixed', data: { status: 'opened', url: 'https://example.test/pr/2' } }], model: functionModel({ id: 'bad-clerk', respond: () => '["changed https://bad.test"]' }), log: async (event) => logged.push(event), publish: false });

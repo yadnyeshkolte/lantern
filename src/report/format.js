@@ -14,11 +14,16 @@ export function buildSections({ shiftId, startedAt, endedAt, entries, events, pa
   const summary = `${fixed.length} fix${fixed.length === 1 ? '' : 'es'} ready (Sonar gate green ✅), ${needs.length} need${needs.length === 1 ? 's' : ''} you, ${queued.length} queued for the next shift.`;
   const header = `🏮 Lantern: shift handover, ${formatTime(endedAt ?? new Date())} IST\n${summary}`;
   const patrol = lines.length ? lines.join('\n') : 'No patrol events recorded.';
-  const fixedText = fixed.length ? fixed.map((entry) => `- ${titleOf(entry)} — ${entry.file ?? 'unknown'}:${getLine(entry)} — ${getGate(entry).url ?? `PR #${getGate(entry).number ?? 'unknown'}`} — SonarQube gate: passed`).join('\n') : 'No fixes passed the SonarQube gate tonight.';
+  const covered = entries.filter((entry) => entry.status === 'covered');
+  const fixedText = fixed.length ? fixed.map((entry) => {
+    const gate = getGate(entry);
+    const also = covered.filter((item) => item.steps?.gate?.result?.coveredBy === entry.fingerprint);
+    return `- ${titleOf(entry)} — ${entry.file ?? 'unknown'}:${getLine(entry)} — ${gate.url ?? `PR #${gate.number ?? 'unknown'}`} — SonarQube gate: passed${also.length ? `\n  also covers ${also.length} finding${also.length === 1 ? '' : 's'}: ${also.map((item) => `${titleOf(item)} (${item.file ?? 'unknown'}:${getLine(item)})`).join(', ')}` : ''}`;
+  }).join('\n') : 'No fixes passed the SonarQube gate tonight.';
   const needsText = formatNeeds(groups);
   const failedText = failed.length ? failed.map((entry) => `- ${titleOf(entry)} — ${failureReason(entry)}`).join('\n') : 'No failures tonight.';
-  const stats = `Patrolled ${duration} · ${entries.length} findings · ${fixed.length} fixed · ${needs.length} for you · ${failed.length} failed · ${skipped.length} skipped · ${queued.length} queued for the next shift`;
-  return { shiftId, header, summary, patrol, fixedText, needsText, failedText, stats, fixed, needs, failed, skipped, queued, groups, lines };
+  const stats = `Patrolled ${duration} · ${entries.length} findings · ${fixed.length} fixed · ${needs.length} for you · ${failed.length} failed · ${skipped.length} skipped · ${queued.length} queued for the next shift · ${covered.length} covered`;
+  return { shiftId, header, summary, patrol, fixedText, needsText, failedText, stats, fixed, covered, needs, failed, skipped, queued, groups, lines };
 }
 
 export function renderMarkdown(section) {

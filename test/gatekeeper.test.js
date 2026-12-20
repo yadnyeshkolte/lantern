@@ -4,7 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gatekeep } from '../src/agents/gatekeeper.js';
-import { isStepDone, upsertFinding } from '../src/ledger.js';
+import { isStepDone, list, upsertFinding } from '../src/ledger.js';
 
 const cfg = { TARGET_REPO: 'owner/repo', TARGET_BRANCH: 'main', TARGET_TEST_COMMAND: '', SONAR_HOST_URL: 'https://sonarcloud.io', SONAR_TOKEN: 'token', SONAR_TARGET_PROJECT_KEY: 'owner_repo' };
 async function fixture(run) {
@@ -17,7 +17,7 @@ function harness({ prs = [], sonar = [], issues = [] } = {}) {
   const exec = async (cmd, args) => {
     calls.push([cmd, ...args]);
     if (cmd === 'git' && args[0] === 'remote') return { code: 0, stdout: 'https://github.com/owner/repo.git' };
-    if (cmd === 'git' && args[0] === 'diff') return { code: 0, stdout: '' };
+    if (cmd === 'git' && args[0] === 'diff') return { code: 0, stdout: args.includes('-U0') ? 'diff --git a/app.js b/app.js\n--- a/app.js\n+++ b/app.js\n@@ -4,3 +4,1 @@\n' : '' };
     if (cmd === 'git' && args[0] === 'log') return { code: 0, stdout: 'fix: safe change' };
     if (cmd === 'gh' && args[0] === 'pr' && args[1] === 'list') return { code: 0, stdout: JSON.stringify(prs) };
     if (cmd === 'gh' && args[0] === 'pr' && args[1] === 'create') return { code: 0, stdout: 'https://github.com/owner/repo/pull/12\n' };
@@ -36,6 +36,18 @@ test('green gate opens a draft PR, marks it ready, and records completion', () =
   assert.equal(await isStepDone(item.fingerprint, 'gate'), true);
   assert.equal(h.calls.some((call) => call[2] === 'create' && call.includes('--draft')), true);
   assert.equal(h.calls.some((call) => call[2] === 'ready'), true);
+}));
+
+test('green gate covers other pending findings in changed base lines', () => fixture(async (worktree) => {
+  const item = finding(); const other = { ...finding(), fingerprint: 'other-fp', line: 6 };
+  const outside = { ...finding(), fingerprint: 'outside-fp', line: 8 };
+  await upsertFinding(item); await upsertFinding(other); await upsertFinding(outside);
+  const h = harness();
+  await gatekeep(item, { worktree, baseBranch: 'main', config: cfg, exec: h.exec, fetch: h.fetch, sleep: async () => {} });
+  const entries = await list(); const covered = entries.find((entry) => entry.fingerprint === other.fingerprint);
+  assert.equal(covered.status, 'covered'); assert.equal(covered.prUrl, 'https://github.com/owner/repo/pull/12');
+  assert.deepEqual(covered.steps.gate.result, { status: 'covered', coveredBy: item.fingerprint, url: covered.prUrl });
+  assert.equal(await isStepDone(outside.fingerprint, 'gate'), false);
 }));
 
 test('second run reuses an open PR rather than creating another', () => fixture(async (worktree) => {

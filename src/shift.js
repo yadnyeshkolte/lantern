@@ -37,12 +37,14 @@ export async function runShift(options = {}) {
   let state;
   try { state = JSON.parse(await readFile(statePath, 'utf8')); } catch (error) { if (error.code !== 'ENOENT') throw error; }
   const save = async () => { const tmp = `${statePath}.tmp`; await writeFile(tmp, `${JSON.stringify(state, null, 2)}\n`); await rename(tmp, statePath); };
+  const resumed = Boolean(state);
   if (!state) {
     const startedAt = clock(); const hoursEnd = new Date(startedAt.getTime() + Number(hours) * 3600000);
     const boundary = reportBoundary(startedAt, config.REPORT_AT);
     state = { shiftId, startedAt: startedAt.toISOString(), endsAt: (hoursEnd < boundary ? hoursEnd : boundary).toISOString(), tirionRuns: 0, patrols: 0, reportWritten: false };
+    await save();
   }
-  await log({ event: state.patrols ? 'shift-resume' : 'shift-start', data: { shiftId, tirionRuns: state.tirionRuns } });
+  await log({ event: resumed ? 'shift-resume' : 'shift-start', data: { shiftId, tirionRuns: state.tirionRuns } });
   let stopping = false; let active = false;
   const stop = () => { stopping = true; };
   process.once('SIGINT', stop); process.once('SIGTERM', stop);
@@ -78,7 +80,12 @@ export async function runShift(options = {}) {
       for (const finding of queue) {
         if (stopping) break;
         const fp = finding.fingerprint;
-        if (await isStepDone(fp, 'gate')) { await log({ event: 'skip', fingerprint: fp, data: { message: `skip fp=${fp} (done)` } }); continue; }
+        if (await isStepDone(fp, 'gate')) {
+          const entry = (await listFindings()).find((item) => item.fingerprint === fp);
+          if (entry?.status === 'covered') await log({ event: 'skip', fingerprint: fp, data: { message: `skip fp=${fp} (covered)` } });
+          else await log({ event: 'skip', fingerprint: fp, data: { message: `skip fp=${fp} (done)` } });
+          continue;
+        }
         const ledger = await listFindings();
         const fixStep = ledger.find((entry) => entry.fingerprint === fp)?.steps?.fix;
         const fixDone = fixStep?.done === true;
