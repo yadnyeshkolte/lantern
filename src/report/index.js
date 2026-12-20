@@ -1,4 +1,4 @@
-import { readFile, mkdir, writeFile } from 'node:fs/promises';
+import { readFile, mkdir, writeFile, rename } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFile } from 'node:child_process';
@@ -17,8 +17,9 @@ const defaultExec = async (cmd, args) => {
   catch (error) { return { stdout: error.stdout ?? '', stderr: error.stderr ?? error.message, code: error.code ?? 1 }; }
 };
 const defaultReportsDir = fileURLToPath(new URL('../../reports/', import.meta.url));
+const defaultStateDir = fileURLToPath(new URL('../../state/reports/', import.meta.url));
 
-export async function writeMorningReport({ shiftId, startedAt, endedAt, publish = true, exec = defaultExec, fetch: fetchImpl = globalThis.fetch, model, log = createRunLog(shiftId), now = new Date(), reportsDir = defaultReportsDir, entries, events } = {}) {
+export async function writeMorningReport({ shiftId, startedAt, endedAt, publish = true, exec = defaultExec, fetch: fetchImpl = globalThis.fetch, model, log = createRunLog(shiftId), now = new Date(), reportsDir = defaultReportsDir, stateDir = defaultStateDir, entries, events } = {}) {
   if (!shiftId) throw new Error('shiftId is required');
   const ledger = entries ?? await list();
   const runEvents = events ?? await readEvents(shiftId);
@@ -48,7 +49,7 @@ export async function writeMorningReport({ shiftId, startedAt, endedAt, publish 
   await writeFile(htmlPath, renderHtml(sections), 'utf8');
   let issueUrl;
   if (publish) {
-    issueUrl = await publishIssue({ shiftId, markdownPath, exec });
+    issueUrl = await publishIssue({ shiftId, markdownPath, exec, stateDir });
     const webhook = process.env.DISCORD_WEBHOOK_URL;
     if (webhook) {
       const content = renderMarkdown(sections).slice(0, 1900);
@@ -92,19 +93,39 @@ async function phraseLines(lines, model) {
   }
 }
 function urlOrPath(line) { return line.match(/https?:\/\/\S+|(?:[\w.-]+\/)+[\w.-]+/)?.[0] ?? ''; }
-async function publishIssue({ shiftId, markdownPath, exec }) {
+async function publishIssue({ shiftId, markdownPath, exec, stateDir }) {
   const repo = process.env.REPORT_REPO || defaultConfig.REPORT_REPO;
-  const listed = await exec('gh', ['issue', 'list', '--repo', repo, '--label', 'morning-report', '--state', 'all', '--search', `${shiftId} in:title`, '--json', 'number,title']);
-  if (listed.code !== 0) throw new Error(`gh issue list failed: ${listed.stderr || listed.stdout}`);
-  const matches = JSON.parse(listed.stdout || '[]').filter((issue) => issue.title.includes(shiftId));
-  if (matches.length) {
-    const edited = await exec('gh', ['issue', 'edit', String(matches[0].number), '--repo', repo, '--body-file', markdownPath]);
+  const statePath = join(stateDir, `${shiftId}.json`);
+  let issueNumber;
+  try {
+    const saved = JSON.parse(await readFile(statePath, 'utf8'));
+    if (Number.isInteger(saved.issueNumber)) issueNumber = saved.issueNumber;
+  } catch (error) { if (error.code !== 'ENOENT' && !(error instanceof SyntaxError)) throw error; }
+  if (!issueNumber) {
+    const listed = await exec('gh', ['issue', 'list', '--repo', repo, '--label', 'morning-report', '--state', 'all', '--limit', '200', '--json', 'number,title,state']);
+    if (listed.code !== 0) throw new Error(`gh issue list failed: ${listed.stderr || listed.stdout}`);
+    const matches = JSON.parse(listed.stdout || '[]').filter((issue) => issue.title.includes(shiftId));
+    matches.sort((a, b) => Number(b.state === 'OPEN') - Number(a.state === 'OPEN') || a.number - b.number);
+    issueNumber = matches[0]?.number;
+  }
+  if (issueNumber) {
+    const edited = await exec('gh', ['issue', 'edit', String(issueNumber), '--repo', repo, '--body-file', markdownPath]);
     if (edited.code !== 0) throw new Error(`gh issue edit failed: ${edited.stderr || edited.stdout}`);
-    return `https://github.com/${repo}/issues/${matches[0].number}`;
+    await saveIssueNumber(stateDir, statePath, issueNumber);
+    return `https://github.com/${repo}/issues/${issueNumber}`;
   }
   const created = await exec('gh', ['issue', 'create', '--repo', repo, '--title', `🏮 Lantern shift report ${shiftId}`, '--label', 'morning-report', '--body-file', markdownPath]);
   if (created.code !== 0) throw new Error(`gh issue create failed: ${created.stderr || created.stdout}`);
-  return created.stdout.trim().split('\n').at(-1);
+  const url = created.stdout.trim().split('\n').at(-1);
+  const match = url.match(/\/issues\/(\d+)(?:$|[?#])/);
+  if (match) await saveIssueNumber(stateDir, statePath, Number(match[1]));
+  return url;
+}
+async function saveIssueNumber(stateDir, statePath, issueNumber) {
+  await mkdir(stateDir, { recursive: true });
+  const tempPath = `${statePath}.tmp`;
+  await writeFile(tempPath, `${JSON.stringify({ issueNumber })}\n`, 'utf8');
+  await rename(tempPath, statePath);
 }
 
 export { formatTime };

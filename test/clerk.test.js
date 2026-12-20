@@ -31,12 +31,38 @@ test('writes both report formats, escapes HTML and redacts secret values', async
 
 test('failed section is present without failures; repeated publish edits the same issue and skips Discord when unset', async () => temp(async (reportsDir) => {
   const calls = [];
-  const exec = async (_cmd, args) => { calls.push(args); return args[1] === 'list' ? { code: 0, stdout: calls.filter((item) => item[1] === 'create').length ? '[{"number":7,"title":"Lantern s2"}]' : '[]' } : args[1] === 'create' ? { code: 0, stdout: 'https://github.com/a/b/issues/7' } : { code: 0, stdout: '' }; };
-  await writeMorningReport({ shiftId: 's2', startedAt: start, endedAt: end, reportsDir, entries: [], events: [], exec });
-  await writeMorningReport({ shiftId: 's2', startedAt: start, endedAt: end, reportsDir, entries: [], events: [], exec });
+  const stateDir = join(reportsDir, 'state');
+  const exec = async (_cmd, args) => { calls.push(args); return args[1] === 'list' ? { code: 0, stdout: '[]' } : args[1] === 'create' ? { code: 0, stdout: 'https://github.com/a/b/issues/7' } : { code: 0, stdout: '' }; };
+  await writeMorningReport({ shiftId: 's2', startedAt: start, endedAt: end, reportsDir, stateDir, entries: [], events: [], exec });
+  await writeMorningReport({ shiftId: 's2', startedAt: start, endedAt: end, reportsDir, stateDir, entries: [], events: [], exec });
   assert.equal(calls.filter((args) => args[1] === 'create').length, 1);
   assert.equal(calls.filter((args) => args[1] === 'edit').length, 1);
   const md = await readFile(join(reportsDir, '2026-12-20.md'), 'utf8'); assert.match(md, /No failures tonight/);
+}));
+
+test('matching issues prefer open then lowest number and persist the selected issue after edit', async () => temp(async (reportsDir) => {
+  const stateDir = join(reportsDir, 'state');
+  let listCalls = 0;
+  const calls = [];
+  const exec = async (_cmd, args) => {
+    calls.push(args);
+    if (args[1] === 'list') {
+      listCalls++;
+      return { code: 0, stdout: JSON.stringify([
+        { number: 3, title: 'Lantern shift report choose-me', state: 'CLOSED' },
+        { number: 9, title: 'Lantern shift report choose-me', state: 'OPEN' },
+        { number: 4, title: 'Lantern shift report choose-me', state: 'OPEN' },
+      ]) };
+    }
+    return { code: 0, stdout: '' };
+  };
+  const options = { shiftId: 'choose-me', startedAt: start, endedAt: end, reportsDir, stateDir, entries: [], events: [], exec };
+  await writeMorningReport(options);
+  assert.equal(calls.find((args) => args[1] === 'edit')[2], '4');
+  assert.deepEqual(JSON.parse(await readFile(join(stateDir, 'choose-me.json'), 'utf8')), { issueNumber: 4 });
+  await writeMorningReport(options);
+  assert.equal(listCalls, 1);
+  assert.equal(calls.filter((args) => args[1] === 'edit').length, 2);
 }));
 
 test('major upgrades are grouped and ledger steps supply patrol lines when events are absent', async () => temp(async (reportsDir) => {

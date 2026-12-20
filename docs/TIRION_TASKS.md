@@ -332,6 +332,21 @@ Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start eac
 > (6) Paths print as `reports//2026-12-20.md`; build them with path.join.
 > Run npm test at the end.
 
+## [x] T7c: one morning-report issue per shift, even when GitHub search lags
+
+> Read AGENTS.md first. Live test: publishing the same shift report twice, 4 seconds apart, created
+> two issues (#1 and #2), because `gh issue list --search` uses GitHub's search index, which lags.
+> In src/report/index.js publishIssue: (a) first look for a saved issue number in
+> `state/reports/<shiftId>.json` (resolve from the Lantern repo root; write it atomically after a
+> create); (b) otherwise list without the search index:
+> `gh issue list --repo <repo> --label morning-report --state all --limit 200 --json number,title`
+> and match the shift id in the title. Keep `--repo` on every call. Add a test where the second
+> publish must edit, not create, even when the fake `gh issue list` returns nothing the second time.
+> Run npm test at the end.
+> Follow-up from the live check: when several issues match, prefer an OPEN one (then the lowest
+> number), ask for `state` in the --json fields, and save the chosen number to
+> `state/reports/<shiftId>.json` after an edit too, not only after a create. Test it.
+
 ## [ ] T8: the shift loop (6-hour run)
 
 > Read AGENTS.md and docs/DESIGN.md first. Plan, then build.
