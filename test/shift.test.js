@@ -28,6 +28,23 @@ test('shift orders sonar first, coalesces osv packages, respects cap, and writes
   } finally { if (old === undefined) delete process.env.LANTERN_STATE_DIR; else process.env.LANTERN_STATE_DIR = old; await rm(dir, { recursive: true, force: true }); }
 });
 
+test('shift keeps patrolling after the fix cap until endsAt', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'lantern-cap-patrol-'));
+  const old = process.env.LANTERN_STATE_DIR; process.env.LANTERN_STATE_DIR = dir;
+  const targetDir = join(dir, 'targets', 'repo'); await mkdir(join(targetDir, '.git'), { recursive: true });
+  let instant = new Date('2026-12-20T20:00:00Z'); let scans = 0; let runs = 0; const events = [];
+  try {
+    await runShift({ shiftId: 'cap-patrol', hours: 1, maxRuns: 1, clock: () => instant, exec: async () => {},
+      scout: async () => { scans++; return [finding('cap-fp', 'sonar', null)]; },
+      triage: async (items) => items.map((f) => ({ fingerprint: f.fingerprint, decision: 'auto-fix' })),
+      runOrResume: async () => { runs++; }, clerk: async () => {}, log: async (event) => events.push(event.event),
+      sleep: async () => { instant = new Date('2026-12-20T21:00:00Z'); } });
+    assert.equal(runs, 1);
+    assert.ok(scans >= 2);
+    assert.ok(events.includes('cap-reached'));
+  } finally { if (old === undefined) delete process.env.LANTERN_STATE_DIR; else process.env.LANTERN_STATE_DIR = old; await rm(dir, { recursive: true, force: true }); }
+});
+
 test('shift heartbeat timer logs while work is active', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'lantern-heartbeat-'));
   const old = process.env.LANTERN_STATE_DIR; process.env.LANTERN_STATE_DIR = dir;

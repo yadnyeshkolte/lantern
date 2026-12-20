@@ -46,6 +46,26 @@ test('workflow resumes after a killed fix without repeating completed steps', as
   }
 });
 
+test('no-change and gave-up fixes finish without running the gate', async () => {
+  for (const status of ['no-change', 'gave-up']) {
+    const root = await mkdtemp(join(tmpdir(), 'lantern-terminal-fix-'));
+    const finding = { fingerprint: `terminal-${status}`, title: 'terminal fix test' };
+    let gates = 0;
+    try {
+      const result = await runOrResume(finding, {
+        checkpointRoot: join(root, 'checkpoints'),
+        fix: async () => ({ status }),
+        gate: async () => { gates++; return { status: 'opened' }; },
+      });
+      assert.equal(result.status, 'succeeded');
+      assert.equal(gates, 0);
+      const entry = (await import('../src/ledger.js')).list;
+      const saved = (await entry()).find((item) => item.fingerprint === finding.fingerprint);
+      assert.equal(saved.status, status);
+    } finally { await rm(root, { recursive: true, force: true }); }
+  }
+});
+
 test('finished pending checkpoints restart rather than skipping', async () => {
   const root = await mkdtemp(join(tmpdir(), 'lantern-pending-'));
   const finding = { fingerprint: 'pending-restart-123', title: 'pending test' };

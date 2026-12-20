@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { AgentWorkflowRunner, OmegaRuntime, defineTool } from '@future-agi/omega-core';
 import { fixFinding, worktreeFor } from './agents/fixer.js';
 import { gatekeep } from './agents/gatekeeper.js';
-import { list, reopenStep, upsertFinding } from './ledger.js';
+import { isStepDone, list, reopenStep, upsertFinding } from './ledger.js';
 
 const defaultCheckpointRoot = fileURLToPath(new URL('../state/checkpoints/', import.meta.url));
 
@@ -36,10 +36,16 @@ export async function runOrResume(finding, {
 
   let fixResult;
   let gateResult;
+  const existing = (await list()).find((entry) => entry.fingerprint === fingerprint);
+  if (await isStepDone(fingerprint, 'fix')) fixResult = existing?.steps?.fix?.result;
   const runtime = new OmegaRuntime();
   for (const [name, execute] of [
     ['fix', async () => { fixResult = await fix(finding, { repoDir, baseBranch, log, worktreeRoot }); return fixResult; }],
     ['gate', async () => {
+      if (['no-change', 'gave-up'].includes(fixResult?.status)) {
+        gateResult = { status: fixResult.status };
+        return gateResult;
+      }
       gateResult = await gate(finding, { worktree: worktreeFor(fingerprint, worktreeRoot), baseBranch, log });
       if (gateResult?.status === 'gate-failed') {
         await reopenStep(fingerprint, 'fix');
@@ -48,8 +54,9 @@ export async function runOrResume(finding, {
       return gateResult;
     }],
     ['record', async () => {
-      const status = gateResult?.status === 'opened' ? 'pr-opened'
-        : gateResult?.status === 'gave-up' || fixResult?.status === 'gave-up' ? 'gave-up' : 'pending';
+      const status = ['no-change', 'gave-up'].includes(fixResult?.status) ? fixResult.status
+        : gateResult?.status === 'opened' ? 'pr-opened'
+          : gateResult?.status === 'gave-up' ? 'gave-up' : 'pending';
       const result = { status, prUrl: gateResult?.url ?? null };
       await upsertFinding({ ...finding, ...result });
       return result;

@@ -2,10 +2,11 @@
 
 Keep this short and current. Any agent: read first, update before you stop.
 
-_Last updated: 2026-12-21 (Mon) IST, after T8 shift integration_
+_Last updated: 2026-12-21 (Mon) IST, after T8b shift fixes_
 
 ## Done
 
+- ✅ T8b: capped shifts continue patrols until endsAt, retry eligible gates without spending Tirion runs, and finish no-change/gave-up fixes without gatekeeping. Added shift/restart coverage; `npm test` passes.
 - ✅ T7b: grouped major-version upgrades, report queued auto-fixes, added ledger-step patrol fallback, fixed empty phrasing shape, injectable clerk logging, and joined report paths. `npm test` passes.
 
 - Repo created (`yadnyeshkolte/lantern`, public), Node ESM project, Omega 1.5.0 packages
@@ -42,7 +43,7 @@ _Last updated: 2026-12-21 (Mon) IST, after T8 shift integration_
 	- ✅ T7 done: Night Clerk generates dated Markdown/HTML reports, sanitizes secrets, groups needs-human items, and idempotently publishes GitHub issues plus optional Discord. `npm test` passes (20 tests).
 6. ✅ T6 done: per-finding Omega workflow checkpoints and kill/resume test. Verify with `npm test`; next: T7/T8 shift integration and unattended run.
 7. ✅ T6b done: restored fixer rule IDs, reopened fix/gate ledger steps after Sonar failures, retried pending finished checkpoints, and resolved worktrees on gate resume. `npm test` passes (17 tests).
-6. ✅ T8 done: shift orchestration, resumable state, patrol queue ordering/cap, signals, heartbeat and isolated ledger support; `npm test` passes (25 tests). Next: start the 6h+ run Monday night.
+6. ✅ T8 done: shift orchestration, resumable state, patrol queue ordering/cap, signals, heartbeat and isolated ledger support; `npm test` passes (25 tests). T8b addresses cap patrol behavior and terminal fix outcomes.
 
 ## Later decisions
 

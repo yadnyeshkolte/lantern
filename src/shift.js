@@ -9,7 +9,7 @@ import { scout as defaultScout } from './agents/scout.js';
 import { triage as defaultTriage } from './agents/triage.js';
 import { runOrResume as defaultRun, inspectCheckpoint } from './workflow.js';
 import { writeMorningReport } from './report/index.js';
-import { isStepDone } from './ledger.js';
+import { isStepDone, list as listFindings } from './ledger.js';
 
 const defaultExec = promisify(execFile);
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -72,15 +72,26 @@ export async function runShift(options = {}) {
       const osv = queue.filter((f) => f.tool === 'osv').sort((a, b) => (severity[a.severity] ?? 3) - (severity[b.severity] ?? 3));
       const packageSeen = new Set();
       queue = [...sonar, ...osv.filter((f) => { if (packageSeen.has(f.package)) return false; packageSeen.add(f.package); return true; })];
-      queue = queue.filter((f) => !f.steps?.gate?.done);
       await log({ event: 'patrol', data: { findings: findings.length, queue: queue.length } });
       state.patrols++;
+      let capLogged = false;
       for (const finding of queue) {
-        if (stopping || state.tirionRuns >= maxRuns) break;
+        if (stopping) break;
         const fp = finding.fingerprint;
         if (await isStepDone(fp, 'gate')) { await log({ event: 'skip', fingerprint: fp, data: { message: `skip fp=${fp} (done)` } }); continue; }
+        const ledger = await listFindings();
+        const fixStep = ledger.find((entry) => entry.fingerprint === fp)?.steps?.fix;
+        const fixDone = fixStep?.done === true;
+        const fixStatus = fixStep?.result?.status;
+        if (fixDone && ['no-change', 'gave-up'].includes(fixStatus)) {
+          await log({ event: 'skip', fingerprint: fp, data: { message: `skip fp=${fp} (${fixStatus})` } });
+          continue;
+        }
+        if (state.tirionRuns >= maxRuns && !fixDone) {
+          if (!capLogged) { await log({ event: 'cap-reached', data: { tirionRuns: state.tirionRuns, maxRuns } }); capLogged = true; }
+          continue;
+        }
         const checkpoint = await inspectCheckpoint(fp);
-        const fixDone = await isStepDone(fp, 'fix');
         await log({ event: checkpoint ? 'resume' : 'run', fingerprint: fp, data: checkpoint ? { message: `resume fp=${fp} at step=${checkpoint.nextNode}`, phase: checkpoint.phase } : {} });
         active = true;
         try { await runOrResume(finding, { repoDir: dir, baseBranch: config.TARGET_BRANCH, log }); }
@@ -90,7 +101,7 @@ export async function runShift(options = {}) {
         await save();
       }
       await save();
-      if (once || stopping || state.tirionRuns >= maxRuns || clock() >= new Date(state.endsAt)) break;
+      if (once || stopping || clock() >= new Date(state.endsAt)) break;
       const now = clock(); const next = Math.min(new Date(state.endsAt).getTime(), now.getTime() + config.PATROL_INTERVAL_MINUTES * 60000);
       await sleep(Math.max(0, next - now.getTime()));
     } while (true);

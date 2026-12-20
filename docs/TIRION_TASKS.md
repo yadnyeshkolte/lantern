@@ -409,7 +409,7 @@ Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start eac
 >   package; heartbeat logged; second start with the same id resumes tirionRuns; --once writes the
 >   report once. Run npm test at the end.
 
-## [ ] T8b: keep patrolling after the cap; no gate on empty branches
+## [x] T8b: keep patrolling after the cap; no gate on empty branches
 
 > Read AGENTS.md first. Review of T8 found three problems for the 6-hour unattended run. Fix them
 > with small changes and extend test/shift.test.js / test/restart.test.js:
