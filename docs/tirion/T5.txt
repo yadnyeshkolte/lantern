@@ -6,3 +6,38 @@ open the PR with `gh pr create --repo $TARGET_REPO --base $TARGET_BRANCH` **only
 `gh pr list --repo $TARGET_REPO --head lantern/<fp8>` is empty**; record the URL. Every gh call
 passes `--repo $TARGET_REPO` explicitly, because targets are forks and gh may otherwise pick the upstream parent. Red → collect the new Sonar issues on that branch and return them so the workflow
 sends them back to the Fixer (max 2 retries), then mark `gave-up` with the reason. Never merge.
+
+Notes (checked on this machine and against SonarQube Cloud, 2026-12-20):
+- The NodeGoat target uses SonarQube Cloud **Automatic Analysis**: pull requests are analysed on
+  their own when opened or updated; there is no scanner to run. So the flow is: push the branch →
+  open a **draft** PR (idempotent: reuse the one `gh pr list --repo $TARGET_REPO --head <branch>
+  --state open --json number,url,isDraft` returns) → poll
+  `GET $SONAR_HOST_URL/api/qualitygates/project_status?projectKey=$SONAR_TARGET_PROJECT_KEY&pullRequest=<n>`
+  with `Authorization: Bearer $SONAR_TOKEN` every 30 s up to 20 min. A 404 or status `NONE` means
+  "not analysed yet", keep polling. `OK` → `gh pr ready <n> --repo $TARGET_REPO`, record the URL,
+  outcome `opened`. `ERROR` → fetch
+  `/api/issues/search?componentKeys=<key>&pullRequest=<n>&resolved=false` (keep only rule,
+  message, component, line; strip the `<key>:` prefix from component) and return outcome
+  `gate-failed` with those issues; leave the PR as a draft. Timeout → outcome `retry-later`.
+- Tests: NodeGoat's `npm test` needs MongoDB and installed deps, so run `TARGET_TEST_COMMAND`
+  (new optional config key) in the worktree only when it is set; otherwise run `node --check` on
+  every changed `.js` file (`git diff --name-only <base>...HEAD`). A failure → outcome
+  `tests-failed`, no push.
+- Push with `git -C <worktree> push origin <branch>` (git auth is the gh credential helper over
+  HTTPS). Before pushing, refuse unless the branch starts with `lantern/`, is not
+  `$TARGET_BRANCH`, and `git remote get-url origin` is `https://github.com/$TARGET_REPO(.git)`.
+  Never force-push, never merge, never touch the upstream parent repo.
+- PR title = the fix commit subject; body names the finding, rule, file:line, Sonar link
+  `https://sonarcloud.io/project/issues?id=<key>&pullRequest=<n>`, and says it was opened by
+  Lantern's night shift and needs a human review. No AI-assistant attribution lines.
+- Signature: `gatekeep(finding, { worktree, baseBranch, log, exec, fetch, sleep, config })`
+  where `exec(cmd, args, {cwd})` runs git/gh/test commands and resolves `{stdout, stderr,
+  code}`; inject fakes in tests (no network, no real gh). Record the outcome in the ledger with
+  markStep(fp, 'gate', ...) only for `opened` and `gave-up`; for `gate-failed` / `retry-later`
+  / `tests-failed` keep the step open and store `gateAttempts` and `lastGateIssues` on the
+  finding (upsertFinding); after 2 failed gate attempts complete the step as `gave-up` and close
+  the draft PR with a comment giving the reason (`gh pr close <n> --repo ... --comment ...`).
+- Add `TARGET_TEST_COMMAND` to `src/config.js` and `.env.example` (empty default). Tests in
+  `test/gatekeeper.test.js`: green path opens and marks ready once; second run reuses the PR;
+  red path returns issues; timeout gives retry-later; the remote guard refuses a wrong origin.
+  Run npm test at the end.
