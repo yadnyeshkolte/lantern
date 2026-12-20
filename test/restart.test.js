@@ -5,6 +5,7 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runOrResume } from '../src/workflow.js';
+import { upsertFinding } from '../src/ledger.js';
 
 const fixture = new URL('./fixtures/restart-child.mjs', import.meta.url);
 
@@ -35,6 +36,53 @@ test('workflow resumes after a killed fix without repeating completed steps', as
     assert.equal(result.status, 'succeeded');
     const skipped = await runOrResume(finding, { checkpointRoot });
     assert.equal(skipped.status, 'skipped');
+  } finally {
+    if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('finished pending checkpoints restart rather than skipping', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'lantern-pending-'));
+  const finding = { fingerprint: 'pending-restart-123', title: 'pending test' };
+  await upsertFinding(finding);
+  let fixes = 0;
+  try {
+    const options = {
+      checkpointRoot: join(root, 'checkpoints'),
+      fix: async () => { fixes++; return { status: 'fixed', worktree: root }; },
+      gate: async () => ({ status: 'retry-later' }),
+    };
+    assert.equal((await runOrResume(finding, options)).status, 'succeeded');
+    assert.equal((await runOrResume(finding, options)).status, 'succeeded');
+    assert.equal(fixes, 2);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('workflow resumes after a kill during gate with the fixer worktree', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'lantern-restart-gate-'));
+  const checkpointRoot = join(root, 'checkpoints');
+  const callsPath = join(root, 'calls');
+  const finding = { fingerprint: 'gate-restart-123456', title: 'restart gate test' };
+  await upsertFinding(finding);
+  const child = spawn(process.execPath, [fixture.pathname, JSON.stringify({ finding, checkpointRoot, callsPath, stopAt: 'gate' })], { stdio: 'ignore' });
+  try {
+    for (let i = 0; i < 200; i++) {
+      try { if ((await readFile(callsPath, 'utf8')).includes('gate')) break; } catch {}
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    assert.match(await readFile(callsPath, 'utf8'), /gate/);
+    child.kill('SIGKILL');
+    await new Promise((resolve) => child.once('exit', resolve));
+    const result = await runOrResume(finding, {
+      checkpointRoot,
+      worktreeRoot: join(root, 'worktrees'),
+      gate: async (_finding, options) => {
+        assert.equal(options.worktree, join(root, 'worktrees', 'gate-res'));
+        return { status: 'opened', url: 'https://example.test/pr/2' };
+      },
+    });
+    assert.equal(result.status, 'succeeded');
   } finally {
     if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
     await rm(root, { recursive: true, force: true });

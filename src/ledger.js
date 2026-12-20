@@ -58,6 +58,16 @@ export async function markStep(fp, step, result) {
   return ledger[fp].steps[step];
 }
 
+export async function reopenStep(fp, step) {
+  const ledger = await readLedger();
+  if (!ledger[fp]) throw new Error(`Unknown finding: ${fp}`);
+  ledger[fp].steps ??= {};
+  const current = ledger[fp].steps[step];
+  ledger[fp].steps[step] = { done: false, ...(current?.result === undefined ? {} : { previous: current.result }) };
+  await writeLedger(ledger);
+  return ledger[fp].steps[step];
+}
+
 export async function isStepDone(fp, step) {
   const ledger = await readLedger();
   return ledger[fp]?.steps?.[step]?.done === true;

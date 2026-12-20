@@ -3,7 +3,7 @@ import { promisify } from 'node:util';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CommandSubagentRunner, createShellSubagentProfile, LocalSandbox } from '@future-agi/omega-core';
-import { isStepDone, markStep, upsertFinding } from '../ledger.js';
+import { isStepDone, list, markStep, upsertFinding } from '../ledger.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -14,7 +14,9 @@ export async function fixFinding(finding, { repoDir, baseBranch, command = 'tiri
 
   const fp8 = fp.slice(0, 8);
   const branch = `lantern/${fp8}`;
-  const worktree = resolve(worktreeRoot, fp8);
+  const worktree = worktreeFor(fp, worktreeRoot);
+  const savedFinding = (await list()).find((entry) => entry.fingerprint === fp) ?? {};
+  finding = { ...finding, gateAttempts: savedFinding.gateAttempts, lastGateIssues: savedFinding.lastGateIssues };
   const existing = await git(repoDir, ['worktree', 'list', '--porcelain']);
   if (!existing.includes(`worktree ${worktree}\n`)) {
     const branchExists = await git(repoDir, ['show-ref', '--verify', '--quiet', `refs/heads/${branch}`]).then(() => true, () => false);
@@ -29,7 +31,7 @@ export async function fixFinding(finding, { repoDir, baseBranch, command = 'tiri
   const sonarIssues = Array.isArray(finding.lastGateIssues) && finding.lastGateIssues.length
     ? `\nSonarQube gate issues to resolve:\n${finding.lastGateIssues.map((issue) => `- ${issue.rule}: ${issue.message} (${issue.component ?? 'unknown'}:${issue.line ?? 'unknown'})`).join('\n')}`
     : '';
-  const task = `Fix this security finding with the smallest safe change. Do not run the project's test suite or install dependencies; the Gatekeeper and SonarQube verify the change. Check changed JavaScript files with node --check <file>. Keep the fix to the named file unless it truly needs an import elsewhere; do not format or make unrelated edits.\nFinding: ${finding.title ?? finding.ruleId}\nFile: ${finding.file ?? 'unknown'}\nLine: ${finding.line ?? finding.normalizedLine ?? 'unknown'}\nRule: ${finding.rule ?? 'unknown'}${sonarIssues}`;
+  const task = `Fix this security finding with the smallest safe change. Do not run the project's test suite or install dependencies; the Gatekeeper and SonarQube verify the change. Check changed JavaScript files with node --check <file>. Keep the fix to the named file unless it truly needs an import elsewhere; do not format or make unrelated edits.\nFinding: ${finding.title ?? finding.ruleId}\nFile: ${finding.file ?? 'unknown'}\nLine: ${finding.line ?? finding.normalizedLine ?? 'unknown'}\nRule: ${finding.ruleId ?? 'unknown'}${sonarIssues}`;
   const profile = createShellSubagentProfile({
     command,
     args: ['--prompt', task, '--cd', worktree, '--format', 'result-json', '--timeout', '900', '--prompt-permission-mode', 'fail-on-ask', '--build-provider-profile', 'openai_codex', '--build-base-model', 'gpt-6-luna'],
@@ -71,6 +73,10 @@ async function git(cwd, args) {
 
 function tail(value = '') {
   return String(value).trim().split('\n').slice(-20).join('\n');
+}
+
+export function worktreeFor(fp, worktreeRoot = fileURLToPath(new URL('../../state/worktrees/', import.meta.url))) {
+  return resolve(worktreeRoot, fp.slice(0, 8));
 }
 
 export default fixFinding;

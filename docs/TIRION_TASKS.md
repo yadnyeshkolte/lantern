@@ -235,7 +235,7 @@ Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start eac
 >   `fix` ran twice (cut off once), `gate` and `record` once, and a third call is `skipped`.
 >   Use a temp state folder (make the checkpoint folder injectable). Run npm test at the end.
 
-## [ ] T6b: fix the four review bugs in the checkpoint workflow (record this)
+## [x] T6b: fix the four review bugs in the checkpoint workflow (record this)
 
 > Read AGENTS.md first. Review of T6 found four bugs that would break a long night shift. Fix them
 > with the smallest changes and add tests (fake fix/gate, temp state folder, no network):

@@ -1,16 +1,16 @@
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AgentWorkflowRunner, OmegaRuntime, defineTool } from '@future-agi/omega-core';
-import { fixFinding } from './agents/fixer.js';
+import { fixFinding, worktreeFor } from './agents/fixer.js';
 import { gatekeep } from './agents/gatekeeper.js';
-import { upsertFinding } from './ledger.js';
+import { list, reopenStep, upsertFinding } from './ledger.js';
 
 const defaultCheckpointRoot = fileURLToPath(new URL('../state/checkpoints/', import.meta.url));
 
 export async function runOrResume(finding, {
   repoDir, baseBranch, fix = fixFinding, gate = gatekeep, log = async () => {},
-  checkpointRoot = defaultCheckpointRoot,
+  checkpointRoot = defaultCheckpointRoot, worktreeRoot,
 } = {}) {
   const fingerprint = finding.fingerprint;
   if (!fingerprint) throw new Error('Finding must have a fingerprint');
@@ -18,16 +18,24 @@ export async function runOrResume(finding, {
   let checkpoint;
   try { checkpoint = JSON.parse(await readFile(checkpointPath, 'utf8')); }
   catch (error) { if (error.code !== 'ENOENT') throw error; }
-  if (checkpoint?.phase === 'finished') return { status: 'skipped', fingerprint };
+  if (checkpoint?.phase === 'finished') {
+    const saved = (await list()).find((entry) => entry.fingerprint === fingerprint);
+    if (['pr-opened', 'gave-up'].includes(saved?.status)) return { status: 'skipped', fingerprint };
+    await unlink(checkpointPath);
+    checkpoint = undefined;
+  }
 
   let fixResult;
   let gateResult;
   const runtime = new OmegaRuntime();
   for (const [name, execute] of [
-    ['fix', async () => { fixResult = await fix(finding, { repoDir, baseBranch, log }); return fixResult; }],
+    ['fix', async () => { fixResult = await fix(finding, { repoDir, baseBranch, log, worktreeRoot }); return fixResult; }],
     ['gate', async () => {
-      if (fixResult?.status === 'skipped') fixResult = { ...fixResult, worktree: finding.worktree };
-      gateResult = await gate(finding, { worktree: fixResult?.worktree ?? finding.worktree, baseBranch, log });
+      gateResult = await gate(finding, { worktree: worktreeFor(fingerprint, worktreeRoot), baseBranch, log });
+      if (gateResult?.status === 'gate-failed') {
+        await reopenStep(fingerprint, 'fix');
+        await reopenStep(fingerprint, 'gate');
+      }
       return gateResult;
     }],
     ['record', async () => {
