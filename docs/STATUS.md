@@ -2,7 +2,7 @@
 
 Keep this short and current. Any agent: read first, update before you stop.
 
-_Last updated: 2026-12-20 (Sun) IST, after T4_
+_Last updated: 2026-12-20 (Sun) IST, after T4b_
 
 ## Done
 
@@ -35,6 +35,7 @@ _Last updated: 2026-12-20 (Sun) IST, after T4_
    personal token in `.env` as `SONAR_TOKEN` (file exists, mode 600).
 3. ✅ T0 done by Tirion (gpt-4.1 via Copilot): fixed S6505 + S7688. Recording: ~/Videos/lantern-tirion-T0-sonar-fix.mp4.
 4. ✅ T4 done: Fixer worktrees, Tirion invocation, commits, ledger outcomes, and fake-CLI tests; `npm test` passes.
+5. ✅ T4b done: fixer task bounds checks to `node --check`, retryable outcomes remain incomplete up to two attempts, and worktrees live under Lantern state; fake-CLI tests pass.
 5. Tirion: T5 → T8 (Mon Dec 21), then **start the 6h+ run Monday night**.
 
 ## Later decisions

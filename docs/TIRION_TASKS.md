@@ -125,7 +125,7 @@ Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start eac
 > temp git repo, use a fake CLI script that edits a file and exits 0 / 75 / 1, and check branch,
 > commit message, result mapping and the skip. Run npm test at the end.
 
-## [ ] T4b: fix the Fixer problems found in a live NodeGoat run (record this)
+## [x] T4b: fix the Fixer problems found in a live NodeGoat run (record this)
 
 > Read AGENTS.md first. A live run of src/agents/fixer.js on NodeGoat (Sonar jssecurity:S5131, XSS in
 > app/routes/research.js:27) showed three problems. Fix them with the smallest change and extend

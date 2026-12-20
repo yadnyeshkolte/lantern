@@ -1,19 +1,20 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { CommandSubagentRunner, createShellSubagentProfile, LocalSandbox } from '@future-agi/omega-core';
-import { isStepDone, markStep } from '../ledger.js';
+import { isStepDone, markStep, upsertFinding } from '../ledger.js';
 
 const execFileAsync = promisify(execFile);
 
-export async function fixFinding(finding, { repoDir, baseBranch, command = 'tirion', log = async () => {} } = {}) {
+export async function fixFinding(finding, { repoDir, baseBranch, command = 'tirion', log = async () => {}, worktreeRoot = fileURLToPath(new URL('../../state/worktrees/', import.meta.url)) } = {}) {
   const fp = finding.fingerprint;
   if (!fp) throw new Error('Finding must have a fingerprint');
   if (await isStepDone(fp, 'fix')) return { status: 'skipped', fingerprint: fp };
 
   const fp8 = fp.slice(0, 8);
   const branch = `lantern/${fp8}`;
-  const worktree = resolve(repoDir, 'state', 'worktrees', fp8);
+  const worktree = resolve(worktreeRoot, fp8);
   const existing = await git(repoDir, ['worktree', 'list', '--porcelain']);
   if (!existing.includes(`worktree ${worktree}\n`)) {
     const branchExists = await git(repoDir, ['show-ref', '--verify', '--quiet', `refs/heads/${branch}`]).then(() => true, () => false);
@@ -25,7 +26,7 @@ export async function fixFinding(finding, { repoDir, baseBranch, command = 'tiri
     if (branches.trim() !== branch) throw new Error(`Worktree ${worktree} is not on ${branch}`);
   }
 
-  const task = `Fix this security finding with the smallest safe change. Do not make unrelated changes. Run tests if the repository has them.\nFinding: ${finding.title ?? finding.ruleId}\nFile: ${finding.file ?? 'unknown'}\nLine: ${finding.line ?? finding.normalizedLine ?? 'unknown'}\nRule: ${finding.ruleId ?? 'unknown'}`;
+  const task = `Fix this security finding with the smallest safe change. Do not run the project's test suite or install dependencies; the Gatekeeper and SonarQube verify the change. Check changed JavaScript files with node --check <file>. Keep the fix to the named file unless it truly needs an import elsewhere; do not format or make unrelated edits.\nFinding: ${finding.title ?? finding.ruleId}\nFile: ${finding.file ?? 'unknown'}\nLine: ${finding.line ?? finding.normalizedLine ?? 'unknown'}\nRule: ${finding.ruleId ?? 'unknown'}`;
   const profile = createShellSubagentProfile({
     command,
     args: ['--prompt', task, '--cd', worktree, '--format', 'result-json', '--timeout', '900', '--prompt-permission-mode', 'fail-on-ask', '--build-provider-profile', 'openai_codex', '--build-base-model', 'gpt-6-luna'],
@@ -36,14 +37,26 @@ export async function fixFinding(finding, { repoDir, baseBranch, command = 'tiri
   else if (result.exitCode !== 0) outcome = { status: 'failed', exitCode: result.exitCode, stderr: tail(result.stderr) };
   else {
     const status = await git(worktree, ['status', '--porcelain']);
-    if (!status.trim()) outcome = { status: 'no-change', exitCode: 0 };
-    else {
+    if (status.trim()) {
       await git(worktree, ['add', '-A']);
       await git(worktree, ['commit', '-m', `fix(security): ${finding.title ?? finding.ruleId} [lantern ${fp8}]`]);
-      outcome = { status: 'fixed', commit: (await git(worktree, ['rev-parse', 'HEAD'])).trim() };
+    }
+    const changed = await git(worktree, ['diff', '--quiet', `${baseBranch}...HEAD`]).then(() => false, () => true);
+    outcome = changed
+      ? { status: 'fixed', commit: (await git(worktree, ['rev-parse', 'HEAD'])).trim() }
+      : { status: 'no-change', exitCode: 0 };
+  }
+  if (outcome.status === 'fixed' || outcome.status === 'no-change') await markStep(fp, 'fix', outcome);
+  else {
+    const current = await upsertFinding(finding);
+    const fixAttempts = (current.fixAttempts ?? 0) + 1;
+    const lastFixError = outcome.status === 'failed' ? outcome.stderr : `Tirion exited ${outcome.exitCode}`;
+    await upsertFinding({ ...finding, fixAttempts, lastFixError });
+    if (fixAttempts >= 2) {
+      outcome = { ...outcome, status: 'gave-up', fixAttempts };
+      await markStep(fp, 'fix', outcome);
     }
   }
-  await markStep(fp, 'fix', outcome);
   await log({ event: 'fix', fingerprint: fp, data: outcome });
   return { fingerprint: fp, ...outcome };
 }

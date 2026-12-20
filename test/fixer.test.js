@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, rm, writeFile, chmod } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { readFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { fixFinding } from '../src/agents/fixer.js';
 import { isStepDone, upsertFinding } from '../src/ledger.js';
@@ -35,25 +36,35 @@ async function fakeCli(root, exitCode) {
   return script;
 }
 
-test('fixer creates branch and commit, maps retry/failure, and skips recorded fixes', async () => fixture(async ({ root, repo }) => {
+test('fixer creates a Lantern worktree, commits changes, and skips recorded fixes', async () => fixture(async ({ root, repo }) => {
   const finding = { fingerprint: '12345678abcdef00', title: 'Safe fix', ruleId: 'R1', file: 'app.js', line: 1 };
   await upsertFinding(finding);
-  const fixed = await fixFinding(finding, { repoDir: repo, baseBranch: 'main', command: await fakeCli(root, 0) });
+  const worktreeRoot = join(root, 'lantern-state', 'worktrees');
+  const fixed = await fixFinding(finding, { repoDir: repo, baseBranch: 'main', command: await fakeCli(root, 0), worktreeRoot });
   assert.equal(fixed.status, 'fixed');
-  const worktree = join(repo, 'state/worktrees/12345678');
+  const worktree = join(worktreeRoot, '12345678');
   assert.equal(git(worktree, 'branch', '--show-current'), 'lantern/12345678');
+  assert.equal(git(repo, 'worktree', 'list', '--porcelain').includes(join(repo, 'state/worktrees/12345678')), false);
   assert.match(git(worktree, 'log', '-1', '--format=%s'), /fix\(security\): Safe fix \[lantern 12345678\]/);
   assert.equal(await isStepDone(finding.fingerprint, 'fix'), true);
-  assert.equal((await fixFinding(finding, { repoDir: repo, baseBranch: 'main', command: '/missing' })).status, 'skipped');
+  assert.equal((await fixFinding(finding, { repoDir: repo, baseBranch: 'main', command: '/missing', worktreeRoot })).status, 'skipped');
 }));
 
-test('fixer maps provider retry and failure with stderr tail', async () => fixture(async ({ root, repo }) => {
+test('fixer retries transient outcomes, then records gave-up after two attempts', async () => fixture(async ({ root, repo }) => {
   const retry = { fingerprint: 'aaaaaaaa12345678', title: 'Retry', ruleId: 'R2', file: 'app.js' };
   await upsertFinding(retry);
-  assert.equal((await fixFinding(retry, { repoDir: repo, baseBranch: 'main', command: await fakeCli(root, 75) })).status, 'retry-later');
+  const worktreeRoot = join(root, 'lantern-state', 'worktrees');
+  assert.equal((await fixFinding(retry, { repoDir: repo, baseBranch: 'main', command: await fakeCli(root, 75), worktreeRoot })).status, 'retry-later');
+  assert.equal(await isStepDone(retry.fingerprint, 'fix'), false);
+  assert.equal((await fixFinding(retry, { repoDir: repo, baseBranch: 'main', command: await fakeCli(root, 75), worktreeRoot })).status, 'gave-up');
+  assert.equal(await isStepDone(retry.fingerprint, 'fix'), true);
   const failure = { fingerprint: 'bbbbbbbb12345678', title: 'Fail', ruleId: 'R3', file: 'app.js' };
   await upsertFinding(failure);
-  const result = await fixFinding(failure, { repoDir: repo, baseBranch: 'main', command: await fakeCli(root, 1) });
+  const result = await fixFinding(failure, { repoDir: repo, baseBranch: 'main', command: await fakeCli(root, 1), worktreeRoot });
   assert.equal(result.status, 'failed');
   assert.equal(typeof result.stderr, 'string');
+  assert.equal(await isStepDone(failure.fingerprint, 'fix'), false);
+  const gaveUp = await fixFinding(failure, { repoDir: repo, baseBranch: 'main', command: await fakeCli(root, 1), worktreeRoot });
+  assert.equal(gaveUp.status, 'gave-up');
+  assert.equal(await isStepDone(failure.fingerprint, 'fix'), true);
 }));
