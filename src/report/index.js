@@ -150,7 +150,7 @@ async function saveIssueNumber(stateDir, statePath, issueNumber) {
 }
 
 function voiceScript(section) {
-  const lines = section.handover.map((line) => line.replace(/[🏮✅⚠️❌👉🩹]/gu, '').replace(/https?:\/\/\S+/g, '').replace(/PR #?(\d+)/g, 'pull request $1'));
+  const lines = section.handover.map((line) => line.replace(/(?:🏮|✅|⚠️|❌|👉|🩹)/gu, '').replace(/https?:\/\/\S+/g, '').replace(/PR #?(\d+)/g, 'pull request $1'));
   const body = lines.join(' ').replace(/pull request (\d+), pull request (\d+)/g, 'pull requests $1 and $2');
   return `${body} That's the handover. Lantern, signing off.`;
 }

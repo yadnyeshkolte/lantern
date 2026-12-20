@@ -21,11 +21,14 @@ test('workflow resumes after a killed fix without repeating completed steps', as
   await mkdir(checkpointRoot, { recursive: true });
   const child = spawn(process.execPath, [fixture.pathname, JSON.stringify({ finding, checkpointRoot, callsPath })], { stdio: 'ignore' });
   try {
-    for (let i = 0; i < 200; i++) {
-      try { if ((await readFile(callsPath, 'utf8')).includes('fix')) break; } catch {}
-      await new Promise((resolve) => setTimeout(resolve, 10));
+    let callsContent;
+    for (let i = 0; i < 800; i++) {
+      try { callsContent = await readFile(callsPath, 'utf8'); } catch {}
+      if (callsContent?.includes('fix')) break;
+      await new Promise((resolve) => setTimeout(resolve, 25));
     }
-    assert.match(await readFile(callsPath, 'utf8'), /fix/);
+    assert.ok(callsContent?.includes('fix'), 'child process did not write the fix call within 20 seconds');
+    assert.match(callsContent, /fix/);
     child.kill('SIGKILL');
     await new Promise((resolve) => child.once('exit', resolve));
     const calls = [];
@@ -91,11 +94,14 @@ test('workflow resumes after a kill during gate with the fixer worktree', async 
   await upsertFinding(finding);
   const child = spawn(process.execPath, [fixture.pathname, JSON.stringify({ finding, checkpointRoot, callsPath, stopAt: 'gate' })], { stdio: 'ignore' });
   try {
-    for (let i = 0; i < 200; i++) {
-      try { if ((await readFile(callsPath, 'utf8')).includes('gate')) break; } catch {}
-      await new Promise((resolve) => setTimeout(resolve, 10));
+    let callsContent;
+    for (let i = 0; i < 800; i++) {
+      try { callsContent = await readFile(callsPath, 'utf8'); } catch {}
+      if (callsContent?.includes('gate')) break;
+      await new Promise((resolve) => setTimeout(resolve, 25));
     }
-    assert.match(await readFile(callsPath, 'utf8'), /gate/);
+    assert.ok(callsContent?.includes('gate'), 'child process did not write the gate call within 20 seconds');
+    assert.match(callsContent, /gate/);
     child.kill('SIGKILL');
     await new Promise((resolve) => child.once('exit', resolve));
     const result = await runOrResume(finding, {

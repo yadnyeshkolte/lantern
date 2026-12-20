@@ -2,10 +2,11 @@
 
 Keep this short and current. Any agent: read first, update before you stop.
 
-_Last updated: 2026-12-21 (Mon) IST, after T10c report fix_
+_Last updated: 2026-12-20 (Sun) IST, after T10d fixes_
 
 ## Done
 
+- ✅ T10d: fixed the Sonar emoji regex and extended restart-test child polling to 20 seconds with explicit timeout assertions. `npm test` passes.
 - ✅ T10c: report overflow links use the report's IST date; added coverage for seven needs-human entries. `npm test` passes.
 - ✅ T8b: capped shifts continue patrols until endsAt, retry eligible gates without spending Tirion runs, and finish no-change/gave-up fixes without gatekeeping. Added shift/restart coverage; `npm test` passes.
 - ✅ T7b: grouped major-version upgrades, report queued auto-fixes, added ledger-step patrol fallback, fixed empty phrasing shape, injectable clerk logging, and joined report paths. `npm test` passes.

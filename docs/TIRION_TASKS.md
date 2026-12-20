@@ -548,6 +548,18 @@ Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start eac
 > that was written. Add a test with 7 needs-human entries in one group that checks the "+2 more" line and
 > the date. Run npm test at the end.
 
+## [x] T10d: SonarQube S5868 and a flaky restart test
+
+> Read AGENTS.md first. Two small fixes after T10:
+> (1) SonarQube rule javascript:S5868 (MAJOR, turns the quality gate red): src/report/index.js line 153,
+> "Move this Unicode combined character '⚠️' outside of the character class". The voice script strips
+> emoji with a character class /[🏮✅⚠️❌👉🩹]/gu; '⚠️' is two code points. Replace it with an
+> alternation, e.g. /(?:🏮|✅|⚠️|❌|👉|🩹)/gu (or a list of strings), same behaviour.
+> (2) Flaky CI test: test/restart.test.js waits at most 200 x 10 ms = 2 s for the child process to write
+> `calls`; on a slow GitHub runner loading Omega takes longer and the test fails with ENOENT (it failed
+> on two CI runs). In both restart tests wait up to 20 s (poll every 25 ms) and give a clear assertion
+> message if it never appears. Run npm test at the end.
+
 ## [ ] T9: polish for judges
 
 > Read AGENTS.md and docs/DESIGN.md first. Plan, then build.
