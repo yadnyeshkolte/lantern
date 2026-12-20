@@ -69,7 +69,7 @@ Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start eac
 > normalizedLine|package@version, where normalizedLine is the line number or ''), so the Scout and
 > the ledger always agree. Run npm test at the end.
 
-## [ ] T3: Triage agent on Omega
+## [x] T3: Triage agent on Omega
 
 > Read AGENTS.md and docs/DESIGN.md first. Plan, then build.
 > Create `src/model.js`: if `OMEGA_LIVE_MODEL` is set use `createLiveModel` from
@@ -161,3 +161,14 @@ Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start eac
 > Also add an `npm run coverage` script (`node --test --experimental-test-coverage --test-reporter=lcov
 > --test-reporter-destination=coverage/lcov.info`). Note: SonarQube Cloud Automatic Analysis does not
 > import coverage; that needs CI-based analysis (see docs/STATUS.md).
+
+## Backlog from review
+
+- (T3 review) `classifyFinding` applies the secret and auth/crypto regexes to osv titles, so
+  `es5-ext` ("...toStringTokens") is called a leaked secret. Apply the secret rule only to gitleaks
+  and Sonar secret rules, and the auth/crypto rule only to Sonar findings.
+- (T3 review) 167 osv auto-fix findings come from far fewer packages: the Fixer (T4/T6) should
+  group dependency bumps into one fix per package@version, and handle transitive packages (npm
+  `overrides`) differently from direct ones.
+- (T2/T3 review) Scanners resolve `scripts/*.sh` relative to the current folder; resolve them from
+  the repo root (`new URL('../../scripts/', import.meta.url)`) so the shift can run from anywhere.

@@ -2,7 +2,7 @@
 
 Keep this short and current. Any agent: read first, update before you stop.
 
-_Last updated: 2026-12-20 (Sun) IST, after T2b_
+_Last updated: 2026-12-20 (Sun) IST, after T3_
 
 ## Done
 
@@ -21,6 +21,10 @@ _Last updated: 2026-12-20 (Sun) IST, after T2b_
   Review found 3 bugs; ✅ T2b (Tirion, recorded) fixed them: one osv finding per vulnerability with
   `aliases`, repo-relative file paths, Scout uses the ledger fingerprint. Live NodeGoat re-run:
   25 Sonar + 368 osv (= osv-scanner total) + 5 gitleaks, 398 unique fingerprints.
+- ✅ T3 done by Tirion (gpt-6-luna, recorded): `src/model.js` (live model or scripted rule table),
+  `src/agents/triage.js` (Omega agent, validates output, falls back to rules, skips decided
+  fingerprints). Live NodeGoat: 398 findings triaged in 1.5 s → 178 auto-fix, 220 needs-human.
+  Review notes are in the TIRION_TASKS.md backlog.
 - Videos and their analysis live in `~/Videos/lantern/` (`CLIPS.md` index, `clips/`, `analysis/`).
 
 ## Next
@@ -30,7 +34,7 @@ _Last updated: 2026-12-20 (Sun) IST, after T2b_
    `yadnyeshkolte_NodeGoat` imported with Automatic Analysis (done 2026-12-19). Owner: put a
    personal token in `.env` as `SONAR_TOKEN` (file exists, mode 600).
 3. ✅ T0 done by Tirion (gpt-4.1 via Copilot): fixed S6505 + S7688. Recording: ~/Videos/lantern-tirion-T0-sonar-fix.mp4.
-4. Tirion: T2b → T4 from `docs/TIRION_TASKS.md` (Sun Dec 20).
+4. Tirion: T4 from `docs/TIRION_TASKS.md` (Sun Dec 20).
 5. Tirion: T5 → T8 (Mon Dec 21), then **start the 6h+ run Monday night**.
 
 ## Later decisions
