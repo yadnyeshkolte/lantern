@@ -36,7 +36,7 @@ _Last updated: 2026-12-20 (Sun) IST, after T5_
 3. ✅ T0 done by Tirion (gpt-4.1 via Copilot): fixed S6505 + S7688. Recording: ~/Videos/lantern-tirion-T0-sonar-fix.mp4.
 4. ✅ T4 done: Fixer worktrees, Tirion invocation, commits, ledger outcomes, and fake-CLI tests; `npm test` passes.
 5. ✅ T4b done: fixer task bounds checks to `node --check`, retryable outcomes remain incomplete up to two attempts, and worktrees live under Lantern state; fake-CLI tests pass.
-5. ✅ T5 done: Gatekeeper tests, safe branch push, draft PR reuse, Sonar gate polling, issue feedback and bounded retries. `npm test` currently discovers NodeGoat worktree tests through `state/` and fails there; scoped Lantern tests pass.
+5. ✅ T5 done: Gatekeeper tests, safe branch push, draft PR reuse, Sonar gate polling, issue feedback and bounded retries. `npm test` now runs only `test/*.test.js` (14 pass).
 6. Tirion: T6 → T8 (Mon Dec 21), then **start the 6h+ run Monday night**.
 
 ## Later decisions
