@@ -8,8 +8,6 @@ SonarQube says the fix is clean, and leaves you an honest handover report in the
 Built with **Tirion**, running on **[Omega](https://github.com/future-agi/omega)**, checked by
 **SonarQube Cloud**.
 
-> Status: early development. See [`docs/STATUS.md`](docs/STATUS.md).
-
 ## What the crew does
 
 | Agent | Job |
@@ -20,18 +18,53 @@ Built with **Tirion**, running on **[Omega](https://github.com/future-agi/omega)
 | **Gatekeeper** | Runs tests and waits for the **SonarQube quality gate**. Green: opens a PR. Red: sends the issues back to Tirion (2 retries), then gives up and says why. **Never merges.** |
 | **Night Clerk** | Writes the morning report: what was fixed, what needs you, and what went wrong |
 
-Every step is checkpointed per finding, so if the process dies at 3 AM it carries on from
-where it stopped without redoing finished work.
+## How the three tools work together
+
+- **Omega runs the night.** Each patrol is the Omega workflow `lantern-patrol` (Scout → Triage →
+  fix queue). Each finding then gets its own checkpointed Omega workflow (fix → gate → record), and
+  the Fixer starts Tirion as an Omega subagent. Triage and the Night Clerk are Omega agents.
+- **Tirion writes every code change.** Lantern never edits the target itself: each fix is a
+  `tirion --prompt` run on the finding's own `lantern/*` branch.
+- **SonarQube decides.** Scout reads SonarQube's open issues to pick work. Every PR stays a draft
+  until the SonarQube quality gate on that PR passes. When the gate fails, its issues go back to
+  Tirion for another try, up to 2 rounds. Lantern never merges anything.
+
+## Pull the plug
+
+Each finding's workflow is checkpointed after every step. Kill Lantern at 3 AM with `kill -9` and
+start it again with the same `--shift-id`: finished findings are skipped, and the one that was cut
+off resumes at the step where it stopped.
 
 ```
-🏮 Lantern: shift handover, 06:00
-Quiet night, mostly. 3 fixes ready (Sonar gate green ✅), 1 needs YOU.
-02:14  Heard footsteps in routes/login.js. NoSQL injection. Tirion patched it → PR #12
-03:40  Found a key in config.js. Removed it from code, but it's BURNED. Rotate it today.
-04:55  ❌ Tried to bump lodash twice. Tests broke both times. Gave up, sorry.
+22:52:24  ⚡ kill -9 (the whole shift, Tirion included)
+22:52:29  shift-resume 2026-12-20-night · Tirion runs so far: 1
+22:52:40  skip fp=57f7e747 (done)
+22:52:40  resume fp=56c17f78 at step=fix
+22:53:04  fix fp=56c17f78 → fixed
+22:53:49  gate fp=56c17f78 → opened https://github.com/yadnyeshkolte/NodeGoat/pull/6
 ```
 
-Design: [`docs/DESIGN.md`](docs/DESIGN.md).
+Try it yourself with `npm run demo:plug`: it starts a short shift, kills it while Tirion is
+mid-fix, restarts it and prints `PASS` when nothing finished was redone.
+
+## The morning report
+
+The Night Clerk leaves a handover as a GitHub issue, a one-page HTML dashboard
+(`reports/<date>.html`) and a Discord message with a short voice note. It always says what went wrong:
+
+```
+🏮 Good morning. 1h 50m on patrol, 398 findings checked, 3 Tirion runs.
+✅ 2 fixes ready for review; each passed the SonarQube gate.
+👉 220 items need a human; the full list is below.
+⚠️ Most urgent: 5 leaked secrets (rotate them), 1 malicious package (remove it).
+❌ What went wrong: Lantern was stopped at 13:37 IST and restarted at 13:38; it picked up Code
+   Injection via unsanitized user input at step fix without redoing finished work. Hit the cap of
+   3 Tirion runs at 13:41; 174 auto-fix findings wait for the next shift.
+```
+
+<img src="docs/images/morning-report.png" alt="Lantern morning report dashboard" width="560">
+
+Design: [`docs/DESIGN.md`](docs/DESIGN.md). Operating it: [`docs/RUNBOOK.md`](docs/RUNBOOK.md).
 
 ## Run it
 
@@ -46,7 +79,10 @@ npm test
 npm run shift -- --hours 7
 ```
 
-Logs go to `runs/`, morning reports to `reports/`.
+On Linux, keep the machine awake with
+`systemd-inhibit --what=sleep:idle:handle-lid-switch npm run shift -- --hours 7`.
+Logs go to `runs/`, morning reports to `reports/`. `npm run demo:plug` runs the pull-the-plug
+test; see [`docs/RUNBOOK.md`](docs/RUNBOOK.md) for the rest.
 
 ## Example targets
 
