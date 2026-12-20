@@ -238,6 +238,9 @@ Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start eac
 
 ## Backlog from review
 
+- (T5 live run) The PR body says "This draft needs a human review" even after the gate turns it
+  ready; say "SonarQube quality gate: passed" and "needs a human review" instead.
+
 - (T3 review) `classifyFinding` applies the secret and auth/crypto regexes to osv titles, so
   `es5-ext` ("...toStringTokens") is called a leaked secret. Apply the secret rule only to gitleaks
   and Sonar secret rules, and the auth/crypto rule only to Sonar findings.
