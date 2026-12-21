@@ -1,11 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runShift } from '../src/shift.js';
 
 const finding = (fingerprint, tool, pkg, severity = 'MAJOR') => ({ fingerprint, tool, package: pkg, severity });
+
+async function setupFailedFinding(dir, fp, fixAttempts = 1, checkpoint = true) {
+  const state = join(dir, 'state');
+  await mkdir(join(state, 'checkpoints'), { recursive: true });
+  await writeFile(join(state, 'ledger.json'), JSON.stringify({ [fp]: {
+    fingerprint: fp, fixAttempts, status: 'pending',
+    steps: { fix: { done: true, result: { status: 'failed' } } },
+  } }));
+  if (checkpoint) await writeFile(join(state, 'checkpoints', `${fp}.json`), JSON.stringify({ phase: 'failed', completedNodeIds: ['input', 'fix'] }));
+  return state;
+}
 
 test('shift orders sonar first, coalesces osv packages, respects cap, and writes report once on restart', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'lantern-shift-'));
@@ -61,6 +72,51 @@ test('shift continues after a patrol error and fixes the next patrol queue', asy
     assert.equal(events.filter((event) => event.event === 'patrol-error').length, 1);
     assert.match(events.find((event) => event.event === 'patrol-error').data.message, /^Patrol workflow step 'triage' did not run/);
     assert.deepEqual(fixed, ['retry-fp']);
+  } finally { if (old === undefined) delete process.env.LANTERN_STATE_DIR; else process.env.LANTERN_STATE_DIR = old; await rm(dir, { recursive: true, force: true }); }
+});
+
+test('failed checkpoint is archived and retried; retry is logged', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'lantern-failed-retry-'));
+  const old = process.env.LANTERN_STATE_DIR; process.env.LANTERN_STATE_DIR = join(dir, 'state');
+  const targetDir = join(process.env.LANTERN_STATE_DIR, 'targets', 'repo'); await mkdir(join(targetDir, '.git'), { recursive: true });
+  const events = []; let calls = 0;
+  try {
+    await setupFailedFinding(dir, 'failed-fp');
+    await runShift({ shiftId: 'failed-retry', once: true, maxRuns: 2, exec: async () => {},
+      scout: async () => [finding('failed-fp', 'sonar', null)], triage: async (items) => items.map((f) => ({ ...f, decision: 'auto-fix' })),
+      runOrResume: async () => { calls++; }, clerk: async () => {}, log: async (event) => events.push(event) });
+    assert.equal(calls, 1);
+    assert.deepEqual(events.find((event) => event.event === 'run').data, { retry: 2 });
+    assert.equal((await readFile(join(process.env.LANTERN_STATE_DIR, 'shifts', 'failed-retry.json'), 'utf8')).includes('"tirionRuns": 1'), true);
+    assert.equal((await readdir(join(process.env.LANTERN_STATE_DIR, 'checkpoints', 'failed'))).length, 1);
+  } finally { if (old === undefined) delete process.env.LANTERN_STATE_DIR; else process.env.LANTERN_STATE_DIR = old; await rm(dir, { recursive: true, force: true }); }
+});
+
+test('resume past fix does not count against Tirion cap', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'lantern-resume-past-fix-'));
+  const old = process.env.LANTERN_STATE_DIR; process.env.LANTERN_STATE_DIR = join(dir, 'state');
+  const targetDir = join(process.env.LANTERN_STATE_DIR, 'targets', 'repo'); await mkdir(join(targetDir, '.git'), { recursive: true });
+  try {
+    await mkdir(join(process.env.LANTERN_STATE_DIR, 'checkpoints'), { recursive: true });
+    await writeFile(join(process.env.LANTERN_STATE_DIR, 'checkpoints', 'past-fix.json'), JSON.stringify({ phase: 'running', completedNodeIds: ['input', 'fix'] }));
+    await runShift({ shiftId: 'past-fix', once: true, maxRuns: 1, exec: async () => {}, scout: async () => [finding('past-fix', 'sonar', null)],
+      triage: async (items) => items.map((f) => ({ ...f, decision: 'auto-fix' })), runOrResume: async () => {}, clerk: async () => {}, log: async () => {} });
+    const shift = JSON.parse(await readFile(join(process.env.LANTERN_STATE_DIR, 'shifts', 'past-fix.json'), 'utf8'));
+    assert.equal(shift.tirionRuns, 0);
+  } finally { if (old === undefined) delete process.env.LANTERN_STATE_DIR; else process.env.LANTERN_STATE_DIR = old; await rm(dir, { recursive: true, force: true }); }
+});
+
+test('failed finding with two attempts is still skipped', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'lantern-gave-up-'));
+  const old = process.env.LANTERN_STATE_DIR; process.env.LANTERN_STATE_DIR = join(dir, 'state');
+  const targetDir = join(process.env.LANTERN_STATE_DIR, 'targets', 'repo'); await mkdir(join(targetDir, '.git'), { recursive: true });
+  const events = []; let calls = 0;
+  try {
+    await setupFailedFinding(dir, 'gave-up-fp', 2);
+    await runShift({ shiftId: 'gave-up', once: true, exec: async () => {}, scout: async () => [finding('gave-up-fp', 'sonar', null)],
+      triage: async (items) => items.map((f) => ({ ...f, decision: 'auto-fix' })), runOrResume: async () => { calls++; }, clerk: async () => {}, log: async (event) => events.push(event) });
+    assert.equal(calls, 0);
+    assert.ok(events.some((event) => event.event === 'skip' && event.data.message.includes('gave-up')));
   } finally { if (old === undefined) delete process.env.LANTERN_STATE_DIR; else process.env.LANTERN_STATE_DIR = old; await rm(dir, { recursive: true, force: true }); }
 });
 

@@ -16,7 +16,7 @@ start_shift() {
 wait_for_run() {
   local deadline=$((SECONDS + 600))
   while (( SECONDS < deadline )); do
-    if [[ -f "$log" ]] && jq -e 'select(.event == "run")' "$log" >/dev/null 2>&1; then return 0; fi
+    if [[ -f "$log" ]] && jq -e 'select(.event == "run" or (.event == "resume" and (.data.message // "" | contains(" at step=fix"))))' "$log" >/dev/null 2>&1; then return 0; fi
     if ! kill -0 "$shift_pid" 2>/dev/null; then
       echo "Shift exited before a run event; see $out" >&2
       return 1

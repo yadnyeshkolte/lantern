@@ -1,0 +1,20 @@
+Read AGENTS.md first. Bug found by `npm run demo:plug` (log runs/demo-plug-20261221-0952.jsonl): the
+findings whose fix failed last night (9f1de707 ajv, 391ab2a5 body-parser, 56208bdf brace-expansion)
+have checkpoints in state/checkpoints/ with phase "failed" and nextNode "gate". A new shift logs
+`resume fp=… at step=gate`, runOrResume finishes in ~4 s without running Tirion, no fix/gate event is
+logged, and src/shift.js still does state.tirionRuns++ for it. So failed fixes are never retried, and
+they use up the run cap (the demo shift hit its cap of 2 in 7 seconds and stopped).
+
+Fix src/shift.js and src/workflow.js:
+1. If a finding's checkpoint ended with a failed fix (checkpoint phase "failed", or the ledger's fix
+   step result has status failed / retry-later / gate-failed), it is a retry, not a resume: move the old
+   checkpoint aside to state/checkpoints/failed/<fp>-<timestamp>.json, then start the workflow fresh and
+   log `run` with data { retry: <fixAttempts + 1> }. A finding with 2 or more fix attempts stays
+   gave-up and is skipped, as now.
+2. Count state.tirionRuns only when the fix step actually runs Tirion in this pass (a fresh run, a
+   retry, or a resume whose next step is fix), not for a resume past the fix step.
+3. scripts/demo-plug.sh waits for a `run` event; also accept `resume … at step=fix`.
+Add tests for: a failed checkpoint is retried (Tirion called again, `run` with retry logged), a resume
+past the fix step does not count toward the cap, and gave-up is still skipped.
+Do not run `npm run shift` or `npm run demo:plug` and do not touch the real state/ (use temp dirs in
+tests). Finish with `timeout 300 npm test`.

@@ -19,7 +19,7 @@ export async function inspectCheckpoint(fp, { checkpointRoot = defaultCheckpoint
 
 export async function runOrResume(finding, {
   repoDir, baseBranch, fix = fixFinding, gate = gatekeep, log = async () => {},
-  checkpointRoot = defaultCheckpointRoot, worktreeRoot,
+  checkpointRoot = defaultCheckpointRoot, worktreeRoot, retry = false,
 } = {}) {
   const fingerprint = finding.fingerprint;
   if (!fingerprint) throw new Error('Finding must have a fingerprint');
@@ -37,7 +37,10 @@ export async function runOrResume(finding, {
   let fixResult;
   let gateResult;
   const existing = (await list()).find((entry) => entry.fingerprint === fingerprint);
-  if (await isStepDone(fingerprint, 'fix')) fixResult = existing?.steps?.fix?.result;
+  if (retry) {
+    if (existing?.steps?.fix) await reopenStep(fingerprint, 'fix');
+    if (existing?.steps?.gate) await reopenStep(fingerprint, 'gate');
+  } else if (await isStepDone(fingerprint, 'fix')) fixResult = existing?.steps?.fix?.result;
   const runtime = new OmegaRuntime();
   for (const [name, execute] of [
     ['fix', async () => { fixResult = await fix(finding, { repoDir, baseBranch, log, worktreeRoot }); return fixResult; }],
