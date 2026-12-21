@@ -2,10 +2,11 @@
 
 Keep this short and current. Any agent: read first, update before you stop.
 
-_Last updated: 2026-12-21 (Mon) IST, after T10g fixer timeout and report failure-reason fix_
+_Last updated: 2026-12-21 (Mon) IST, after T10h older needs-human report visibility fix_
 
 ## Done
 
+- ✅ T10h: reports surface older open needs-human findings separately, with grouped Markdown summaries, collapsed HTML details, honest handover/stats, and urgent counts. `timeout 300 npm test` checked.
 - ✅ T10g: fixer gives Omega's subagent timeout from `TIRION_TIMEOUT_SECONDS` plus 30 seconds grace; reports prioritize actionable stderr failure reasons and use singular wording. `timeout 300 npm test` checked.
 - ✅ T10f: reports derive failed fixes, shift PRs, and patrol counts from run events; added report fixture coverage. `timeout 300 npm test` checked.
 - ✅ T9d: fixed demo-plug resume detection under `set -e` and added explicit FAIL reasons for a missing resume line or rerun fingerprint. `bash -n`, shellcheck (if installed), and `timeout 300 npm test` checked.

@@ -100,7 +100,7 @@ test('most urgent handover wording matches singular and plural finding counts', 
   ];
   const plural = await writeMorningReport({ shiftId: 'urgent-many', startedAt: start, endedAt: end, reportsDir, entries, events: [], publish: false });
   const pluralMd = await readFile(plural.markdownPath, 'utf8');
-  assert.match(pluralMd, /5 leaked secrets \(rotate them\), 2 malicious packages \(remove them\)/);
+  assert.match(pluralMd, /9 leaked secrets \(rotate them\), 4 malicious packages \(remove them\)/);
 }));
 
 test('more than five needs-human entries link to the dated full report', async () => temp(async (reportsDir) => {
@@ -108,6 +108,19 @@ test('more than five needs-human entries link to the dated full report', async (
   const result = await writeMorningReport({ shiftId: 'many-needs', startedAt: start, endedAt: end, now: new Date('2026-12-20T12:00:00Z'), reportsDir, entries, events: [], publish: false });
   const md = await readFile(result.markdownPath, 'utf8');
   assert.match(md, /\+2 more \(full list in reports\/2026-12-20\.html\)/);
+}));
+
+test('older needs-human findings are summarized honestly and collapsed in HTML', async () => temp(async (reportsDir) => {
+  const older = Array.from({ length: 7 }, (_, index) => ({ fingerprint: `old-${index}`, title: `Older ${index}`, file: `src/old-${index}.js`, steps: { triage: { result: { decision: 'needs-human' } } } }));
+  const result = await writeMorningReport({ shiftId: 'older-needs', startedAt: start, endedAt: end, now: new Date('2026-12-20T12:00:00Z'), reportsDir, entries: older, events: [{ event: 'patrol', timestamp: start }], publish: false });
+  const md = await readFile(result.markdownPath, 'utf8');
+  const html = await readFile(result.htmlPath, 'utf8');
+  assert.match(md, /Nothing new needs you tonight; 7 older items from earlier shifts still do\./);
+  assert.match(md, /### Other/);
+  assert.match(md, /\+2 more \(full list in reports\/2026-12-20\.html\)/);
+  assert.match(md, /0 for you \(7 older\)/);
+  assert.match(html, /<details><summary>7 older items from earlier shifts<\/summary>/);
+  assert.match(html, /Older 0/);
 }));
 
 test('shift events drive failed fixes, current PRs and patrol counts', async () => temp(async (reportsDir) => {

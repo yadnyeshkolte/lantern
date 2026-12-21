@@ -1,0 +1,17 @@
+Read AGENTS.md first. The real night report (shift 2026-12-20-night) says "Nothing needs a human
+tonight", but the ledger (state/ledger.json) still holds about 220 findings triaged as needs-human by
+earlier shifts that nobody has dealt with. The report only looks at entries this shift touched, so it
+hides them. Fix src/report/ so it stays honest without flooding the report:
+
+- Pass the still-open needs-human entries that are outside this shift to buildSections as a separate
+  list (not covered, not fixed).
+- Handover: when this shift found none but older ones exist, add one line
+  "👉 Nothing new needs you tonight; <N> older items from earlier shifts still do."
+  (keep the handover at 5 lines or fewer; drop the "Still waiting for review" line into the Fixed
+  section if you need the room). Most urgent (leaked secrets, malicious packages) counts these too.
+- "## ⚠️ Needs you" in Markdown: say the same, then the same grouped summary as for this shift's items
+  (counts per group, at most 5 lines per group, "+N more (full list in reports/<date>.html)").
+- HTML: show the older items under their groups, collapsed in <details>.
+- Stats line: "<n> for you (<N> older)".
+Add tests. Do not run `npm run shift` and do not publish anything (no network). Finish with
+`timeout 300 npm test`.

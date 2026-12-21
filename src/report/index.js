@@ -26,6 +26,8 @@ export async function writeMorningReport({ shiftId, startedAt, endedAt, publish 
   const shiftStart = startedAt ?? inferBoundary(runEvents, ledger, 'start') ?? now;
   const shiftEnd = endedAt ?? inferBoundary(runEvents, ledger, 'end') ?? now;
   const included = ledger.filter((entry) => inShift(entry, runEvents, shiftStart, shiftEnd) || ['opened', 'pr-opened'].includes(entry.steps?.gate?.result?.status));
+  const includedFingerprints = new Set(included.map((entry) => entry.fingerprint));
+  const olderNeedsHuman = ledger.filter((entry) => !includedFingerprints.has(entry.fingerprint) && entry.status !== 'covered' && entry.status !== 'fixed' && entry.steps?.triage?.result?.decision === 'needs-human');
   const relevantEvents = runEvents.filter((event) => ['fix', 'gate', 'scanner-error'].includes(event.event));
   const byFp = new Map(included.map((entry) => [entry.fingerprint, entry]));
   let templates = relevantEvents.map((event) => templateEvent(event, byFp));
@@ -43,7 +45,7 @@ export async function writeMorningReport({ shiftId, startedAt, endedAt, publish 
   let tirionRuns;
   try { tirionRuns = JSON.parse(await readFile(join(process.env.LANTERN_STATE_DIR || 'state', 'shifts', `${shiftId}.json`), 'utf8')).tirionRuns; } catch (error) { if (error.code !== 'ENOENT' && !(error instanceof SyntaxError)) throw error; }
   const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
-  const sections = buildSections({ shiftId, startedAt: shiftStart, endedAt: shiftEnd, reportDate: date, entries: included, events: runEvents, patrolLines: phrased.lines, targetTestCommand: process.env.TARGET_TEST_COMMAND || defaultConfig.TARGET_TEST_COMMAND, tirionRuns });
+  const sections = buildSections({ shiftId, startedAt: shiftStart, endedAt: shiftEnd, reportDate: date, entries: included, olderNeedsHuman, events: runEvents, patrolLines: phrased.lines, targetTestCommand: process.env.TARGET_TEST_COMMAND || defaultConfig.TARGET_TEST_COMMAND, tirionRuns });
   await mkdir(reportsDir, { recursive: true });
   const markdownPath = join(reportsDir, `${date}.md`);
   const htmlPath = join(reportsDir, `${date}.html`);

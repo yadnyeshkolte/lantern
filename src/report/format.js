@@ -1,6 +1,6 @@
 import { escapeHtml, firstLine, formatTime, getDecision, getGate, getLine, getStatus, titleOf } from './shared.js';
 
-export function buildSections({ shiftId, startedAt, endedAt, reportDate, entries, events, patrolLines, targetTestCommand = '', tirionRuns }) {
+export function buildSections({ shiftId, startedAt, endedAt, reportDate, entries, olderNeedsHuman = [], events, patrolLines, targetTestCommand = '', tirionRuns }) {
   const byFp = new Map(entries.map((entry) => [entry.fingerprint, entry]));
   const gateEvents = events.filter((event) => ['fix', 'gate', 'scanner-error'].includes(event.event));
   const lines = patrolLines ?? gateEvents.map((event) => templateEvent(event, byFp));
@@ -12,12 +12,14 @@ export function buildSections({ shiftId, startedAt, endedAt, reportDate, entries
   const skipped = entries.filter((entry) => getDecision(entry)?.decision === 'skip');
   const queued = entries.filter((entry) => getDecision(entry)?.decision === 'auto-fix' && !entry.steps?.fix?.result);
   const groups = groupNeeds(needs);
+  const olderGroups = groupNeeds(olderNeedsHuman);
+  const allGroups = groupNeeds([...needs, ...olderNeedsHuman]);
   const duration = durationText(startedAt, endedAt);
   const summary = `${fixed.length} fix${fixed.length === 1 ? '' : 'es'} ready; ${needs.length} need${needs.length === 1 ? '' : 's'} you.`;
   const hours = durationText(startedAt, endedAt);
   const runs = tirionRuns ?? events.filter((event) => event.event === 'run' || (event.event === 'resume' && /at step=fix\\b/.test(event.data?.message ?? ''))).length;
-  const secretCount = groups['Leaked secrets'].length;
-  const maliciousCount = groups['Malicious packages'].length;
+  const secretCount = allGroups['Leaked secrets'].length;
+  const maliciousCount = allGroups['Malicious packages'].length;
   const urgent = [secretCount ? `${secretCount} leaked secret${secretCount === 1 ? '' : 's'} (rotate ${secretCount === 1 ? 'it' : 'them'})` : '', maliciousCount ? `${maliciousCount} malicious package${maliciousCount === 1 ? '' : 's'} (remove ${maliciousCount === 1 ? 'it' : 'them'})` : ''].filter(Boolean).join(', ');
   const patrol = lines.length ? lines.join('\n') : 'No patrol events recorded.';
   const covered = entries.filter((entry) => entry.status === 'covered');
@@ -25,29 +27,37 @@ export function buildSections({ shiftId, startedAt, endedAt, reportDate, entries
   const problems = wentWrong.filter((line) => !line.startsWith('Target test command') && !line.startsWith('Fixes were syntax'));
   const lastPatrol = [...events].reverse().find((event) => event.event === 'patrol');
   const patrolSummary = lastPatrol ? `${lastPatrol.data?.findings ?? 0} findings on patrol (${lastPatrol.data?.queue ?? 0} auto-fixable)` : `${entries.length} findings checked`;
-  const handover = [`🏮 Good morning. ${hours} on patrol, ${patrolSummary}, ${runs} Tirion runs.`, fixed.length ? `✅ ${fixed.length} fix${fixed.length === 1 ? '' : 'es'} ready for review; each passed the SonarQube gate.` : '', earlierWaiting.length ? `Still waiting for review from earlier shifts: ${earlierWaiting.map((entry) => `#${getGate(entry)?.number ?? 'unknown'}`).join(', ')}` : '', problems.length ? `❌ What went wrong: ${problems.join(' ')}` : '', needs.length ? `👉 ${needs.length} item${needs.length === 1 ? '' : 's'} need${needs.length === 1 ? 's' : ''} a human; the full list is below.` : '', urgent ? `⚠️ Most urgent: ${urgent}.` : ''].filter(Boolean).slice(0, 5);
+  const handover = [`🏮 Good morning. ${hours} on patrol, ${patrolSummary}, ${runs} Tirion runs.`, fixed.length ? `✅ ${fixed.length} fix${fixed.length === 1 ? '' : 'es'} ready for review; each passed the SonarQube gate.` : '', earlierWaiting.length ? `Still waiting for review from earlier shifts: ${earlierWaiting.map((entry) => `#${getGate(entry)?.number ?? 'unknown'}`).join(', ')}` : '', problems.length ? `❌ What went wrong: ${problems.join(' ')}` : '', needs.length ? `👉 ${needs.length} item${needs.length === 1 ? '' : 's'} need${needs.length === 1 ? 's' : ''} a human; the full list is below.` : olderNeedsHuman.length ? `👉 Nothing new needs you tonight; ${olderNeedsHuman.length} older items from earlier shifts still do.` : '', urgent ? `⚠️ Most urgent: ${urgent}.` : ''].filter(Boolean);
+  if (handover.length > 5 && earlierWaiting.length) {
+    handover.splice(handover.indexOf(handover.find((line) => line.startsWith('Still waiting for review'))), 1);
+  }
+  handover.splice(5);
   const header = handover.join('\n');
   const fixedText = fixed.length ? fixed.map((entry) => {
     const gate = getGate(entry);
     const also = covered.filter((item) => item.steps?.gate?.result?.coveredBy === entry.fingerprint);
     return `- ${titleOf(entry)} — ${entry.file ?? 'unknown'}:${getLine(entry)} — ${gate.url ?? `PR #${gate.number ?? 'unknown'}`} — SonarQube gate: passed${also.length ? `\n  also covers ${also.length} finding${also.length === 1 ? '' : 's'}: ${also.map((item) => `${titleOf(item)} (${item.file ?? 'unknown'}:${getLine(item)})`).join(', ')}` : ''}`;
   }).join('\n') : 'No fixes passed the SonarQube gate tonight.';
-  const needsText = formatNeeds(groups, reportDate);
+  const waitingText = earlierWaiting.length ? `\n\nStill waiting for review from earlier shifts: ${earlierWaiting.map((entry) => `#${getGate(entry)?.number ?? 'unknown'}`).join(', ')}` : '';
+  const needsText = needs.length ? formatNeeds(groups, reportDate) : olderNeedsHuman.length ? `Nothing new needs you tonight; ${olderNeedsHuman.length} older items from earlier shifts still do.\n\n${formatNeeds(olderGroups, reportDate)}` : formatNeeds(groups, reportDate);
   const failedText = failed.length ? failed.map((entry) => `- ${titleOf(entry)} — ${entry.failureReason}${entry.willRetry ? ' — will be retried next shift' : ''}`).join('\n') : 'No failures tonight.';
-  const stats = `Patrolled ${duration} · ${patrolSummary} · ${fixed.length} fixed · ${needs.length} for you · ${failed.length} failed · ${skipped.length} skipped · ${queued.length} queued for the next shift · ${covered.length} covered`;
-  return { shiftId, header, handover, summary, patrol, fixedText, needsText, failedText, stats, fixed, earlierWaiting, covered, needs, failed, skipped, queued, groups, lines, wentWrong, hours, tirionRuns: runs };
+  const stats = `Patrolled ${duration} · ${patrolSummary} · ${fixed.length} fixed · ${needs.length} for you${olderNeedsHuman.length ? ` (${olderNeedsHuman.length} older)` : ''} · ${failed.length} failed · ${skipped.length} skipped · ${queued.length} queued for the next shift · ${covered.length} covered`;
+  return { shiftId, header, handover, summary, patrol, fixedText, waitingText, needsText, failedText, stats, fixed, earlierWaiting, covered, needs, olderNeedsHuman, failed, skipped, queued, groups, olderGroups, lines, wentWrong, hours, tirionRuns: runs };
 }
 
 export function renderMarkdown(section) {
   const patrol = `<details>\n<summary>Patrol log</summary>\n\n${section.patrol}\n</details>`;
-  return [section.header, '', '## 🩹 What went wrong', ...section.wentWrong.map((line) => `- ${line}`), '', '## ✅ Fixed', section.fixedText, '', '## ⚠️ Needs you', section.needsText, '', '## ❌ Failed', section.failedText, '', patrol, '', section.stats, ''].join('\n');
+  return [section.header, '', '## 🩹 What went wrong', ...section.wentWrong.map((line) => `- ${line}`), '', '## ✅ Fixed', `${section.fixedText}${section.waitingText ?? ''}`, '', '## ⚠️ Needs you', section.needsText, '', '## ❌ Failed', section.failedText, '', patrol, '', section.stats, ''].join('\n');
 }
 
 export function renderHtml(section, voiceFilename = null) {
   const linkText = (value) => escapeHtml(value).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1">$1</a>');
   const entries = (items, body) => items.map((item) => `<li>${linkText(body(item))}</li>`).join('');
   const fullGroup = (items, body) => `<ul>${entries(items.slice(0, 5), body)}</ul>${items.length > 5 ? `<details><summary>Show ${items.length - 5} more</summary><ul>${entries(items.slice(5), body)}</ul></details>` : ''}`;
-  const needsGroups = Object.entries(section.groups).map(([name, items]) => items.length ? `<h3>${escapeHtml(name)}</h3>${fullGroup(items, needLine)}` : '').join('') || '<p>Nothing needs a human tonight.</p>';
+  const needsGroups = [
+    ...Object.entries(section.groups).map(([name, items]) => items.length ? `<h3>${escapeHtml(name)}</h3>${fullGroup(items, needLine)}` : ''),
+    ...Object.entries(section.olderGroups ?? {}).map(([name, items]) => items.length ? `<h3>${escapeHtml(name)} — older items</h3><details><summary>${items.length} older item${items.length === 1 ? '' : 's'} from earlier shifts</summary>${fullGroup(items, needLine)}</details>` : ''),
+  ].join('') || '<p>Nothing needs a human tonight.</p>';
   const fixedHtml = section.fixed.length ? `<ul>${entries(section.fixed, (item) => `${titleOf(item)} — ${item.file ?? 'unknown'}:${getLine(item)} — ${getGate(item).url ?? `PR #${getGate(item).number ?? 'unknown'}`} — SonarQube gate: passed`)}</ul>` : `<p>${escapeHtml(section.fixedText)}</p>`;
   const failedHtml = section.failed.length ? `<ul>${entries(section.failed, (item) => `${titleOf(item)} — ${item.failureReason}${item.willRetry ? ' — will be retried next shift' : ''}`)}</ul>` : `<p>No failures tonight.</p>`;
   const tiles = [['Fixed', section.fixed.length], ['Needs you', section.needs.length], ['Failed', section.failed.length], ['Tirion runs', section.tirionRuns], ['Hours on patrol', section.hours]].map(([label, value]) => `<div><b>${escapeHtml(value)}</b><span>${label}</span></div>`).join('');
