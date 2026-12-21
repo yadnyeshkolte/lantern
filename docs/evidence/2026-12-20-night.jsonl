@@ -1,0 +1,353 @@
+{"timestamp":"2026-12-20T17:20:49.789Z","level":"info","agent":"lantern","event":"shift-start","fingerprint":null,"data":{"shiftId":"2026-12-20-night","tirionRuns":0}}
+{"timestamp":"2026-12-20T17:21:02.680Z","level":"info","agent":"lantern","event":"patrol","fingerprint":null,"data":{"findings":398,"queue":69,"workflow":"lantern-patrol"}}
+{"timestamp":"2026-12-20T17:21:02.683Z","level":"info","agent":"lantern","event":"skip","fingerprint":"0823b45b2f8b7694","data":{"message":"skip fp=0823b45b2f8b7694 (done)"}}
+{"timestamp":"2026-12-20T17:21:02.686Z","level":"info","agent":"lantern","event":"skip","fingerprint":"93c89a7efadc4c9f","data":{"message":"skip fp=93c89a7efadc4c9f (done)"}}
+{"timestamp":"2026-12-20T17:21:02.688Z","level":"info","agent":"lantern","event":"skip","fingerprint":"ef18f5fe8c74eeeb","data":{"message":"skip fp=ef18f5fe8c74eeeb (covered)"}}
+{"timestamp":"2026-12-20T17:21:02.690Z","level":"info","agent":"lantern","event":"skip","fingerprint":"31dee0b190264cbb","data":{"message":"skip fp=31dee0b190264cbb (covered)"}}
+{"timestamp":"2026-12-20T17:21:02.693Z","level":"info","agent":"lantern","event":"run","fingerprint":"57f7e7471d5600b7","data":{}}
+{"timestamp":"2026-12-20T17:21:23.448Z","level":"info","agent":"lantern","event":"fix","fingerprint":"57f7e7471d5600b7","data":{"status":"fixed","commit":"108ecd437a1ce826b7e90a60ab7c4762d92f6f13"}}
+{"timestamp":"2026-12-20T17:22:03.034Z","level":"info","agent":"lantern","event":"gate","fingerprint":"57f7e7471d5600b7","data":{"status":"opened","url":"https://github.com/yadnyeshkolte/NodeGoat/pull/5","number":5}}
+{"timestamp":"2026-12-20T17:22:03.048Z","level":"info","agent":"lantern","event":"run","fingerprint":"56c17f78bd83b8a6","data":{}}
+{"timestamp":"2026-12-20T17:22:29.169Z","level":"info","agent":"lantern","event":"shift-resume","fingerprint":null,"data":{"shiftId":"2026-12-20-night","tirionRuns":1}}
+{"timestamp":"2026-12-20T17:22:40.347Z","level":"info","agent":"lantern","event":"patrol","fingerprint":null,"data":{"findings":398,"queue":69,"workflow":"lantern-patrol"}}
+{"timestamp":"2026-12-20T17:22:40.350Z","level":"info","agent":"lantern","event":"skip","fingerprint":"0823b45b2f8b7694","data":{"message":"skip fp=0823b45b2f8b7694 (done)"}}
+{"timestamp":"2026-12-20T17:22:40.352Z","level":"info","agent":"lantern","event":"skip","fingerprint":"93c89a7efadc4c9f","data":{"message":"skip fp=93c89a7efadc4c9f (done)"}}
+{"timestamp":"2026-12-20T17:22:40.355Z","level":"info","agent":"lantern","event":"skip","fingerprint":"ef18f5fe8c74eeeb","data":{"message":"skip fp=ef18f5fe8c74eeeb (covered)"}}
+{"timestamp":"2026-12-20T17:22:40.358Z","level":"info","agent":"lantern","event":"skip","fingerprint":"31dee0b190264cbb","data":{"message":"skip fp=31dee0b190264cbb (covered)"}}
+{"timestamp":"2026-12-20T17:22:40.360Z","level":"info","agent":"lantern","event":"skip","fingerprint":"57f7e7471d5600b7","data":{"message":"skip fp=57f7e7471d5600b7 (done)"}}
+{"timestamp":"2026-12-20T17:22:40.363Z","level":"info","agent":"lantern","event":"resume","fingerprint":"56c17f78bd83b8a6","data":{"message":"resume fp=56c17f78bd83b8a6 at step=fix","phase":"after_superstep"}}
+{"timestamp":"2026-12-20T17:23:04.943Z","level":"info","agent":"lantern","event":"fix","fingerprint":"56c17f78bd83b8a6","data":{"status":"fixed","commit":"2c0556450a140657e1ac4f754aa50a7322376c5b"}}
+{"timestamp":"2026-12-20T17:23:49.019Z","level":"info","agent":"lantern","event":"gate","fingerprint":"56c17f78bd83b8a6","data":{"status":"opened","url":"https://github.com/yadnyeshkolte/NodeGoat/pull/6","number":6}}
+{"timestamp":"2026-12-20T17:23:49.032Z","level":"info","agent":"lantern","event":"run","fingerprint":"5a26ac62ba6918fe","data":{}}
+{"timestamp":"2026-12-20T17:24:09.017Z","level":"info","agent":"lantern","event":"fix","fingerprint":"5a26ac62ba6918fe","data":{"status":"fixed","commit":"1edf2f441c46dfd5f8f329871862bf1882c9be6e"}}
+{"timestamp":"2026-12-20T17:24:48.499Z","level":"info","agent":"lantern","event":"gate","fingerprint":"5a26ac62ba6918fe","data":{"status":"opened","url":"https://github.com/yadnyeshkolte/NodeGoat/pull/7","number":7}}
+{"timestamp":"2026-12-20T17:24:48.512Z","level":"info","agent":"lantern","event":"skip","fingerprint":"69a04cd9f3090c79","data":{"message":"skip fp=69a04cd9f3090c79 (covered)"}}
+{"timestamp":"2026-12-20T17:24:48.515Z","level":"info","agent":"lantern","event":"skip","fingerprint":"b08b01b19f7f6740","data":{"message":"skip fp=b08b01b19f7f6740 (covered)"}}
+{"timestamp":"2026-12-20T17:24:48.519Z","level":"info","agent":"lantern","event":"skip","fingerprint":"c9e6ba74afd79452","data":{"message":"skip fp=c9e6ba74afd79452 (covered)"}}
+{"timestamp":"2026-12-20T17:24:48.522Z","level":"info","agent":"lantern","event":"run","fingerprint":"c5bbf2b443c2a683","data":{}}
+{"timestamp":"2026-12-20T17:25:00.932Z","level":"info","agent":"lantern","event":"fix","fingerprint":"c5bbf2b443c2a683","data":{"status":"fixed","commit":"4bd1d65bb08f452100e7f53d0bf9caa4d38c1381"}}
+{"timestamp":"2026-12-20T17:25:39.776Z","level":"info","agent":"lantern","event":"gate","fingerprint":"c5bbf2b443c2a683","data":{"status":"opened","url":"https://github.com/yadnyeshkolte/NodeGoat/pull/8","number":8}}
+{"timestamp":"2026-12-20T17:25:39.789Z","level":"info","agent":"lantern","event":"run","fingerprint":"b4dc27eb8fa8bd39","data":{}}
+{"timestamp":"2026-12-20T17:27:29.175Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":4,"patrols":2,"active":true}}
+{"timestamp":"2026-12-20T17:27:41.050Z","level":"info","agent":"lantern","event":"fix","fingerprint":"b4dc27eb8fa8bd39","data":{"status":"fixed","commit":"b2d55a95472260732b44dc277a8dbec20f95715d"}}
+{"timestamp":"2026-12-20T17:28:22.059Z","level":"info","agent":"lantern","event":"gate","fingerprint":"b4dc27eb8fa8bd39","data":{"status":"opened","url":"https://github.com/yadnyeshkolte/NodeGoat/pull/9","number":9}}
+{"timestamp":"2026-12-20T17:28:22.066Z","level":"info","agent":"lantern","event":"run","fingerprint":"9f1de7077aa45c3c","data":{}}
+{"timestamp":"2026-12-20T17:29:03.791Z","level":"info","agent":"lantern","event":"fix","fingerprint":"9f1de7077aa45c3c","data":{"status":"failed","exitCode":1,"stderr":"tirion: session sess_d368405382d5f891\ntool: grep, \"ajv\"|\"version\":\ntool: grep, \"node_modules/.*ajv|\"ajv\":\ntool: read_slice\ntool: shell, npm view ajv@6.12.6 dist.integrity\ntool: shell, npm view ajv@6.12.6 dist.integrity, cancelled\ntool: apply_patch, package-lock.json\ntool: shell, node -e \"const l=require('./package-lock.json'); if(l.dependencies.ajv.version!=='6.12.6'||l.packages['node_modules/ajv'].version!=='6.12.6') process.exit(1); console.log('lockfile JSON valid; both Ajv entries are 6.12.6')\" && git diff --check && git diff --stat\npermission: shell, npm view ajv@6.12.6 dist.integrity, denied under fail-on-ask: Auto wasn't sure enough to approve this; asking you\npermission: shell, npm view ajv@6.12.6 dist.integrity, denied once: the selected --prompt-permission-mode denied this request; choose allow-and-record or auto-approve-ask to allow eligible requests; the permission was applied\ntirion: failed after 41s, 6 tool calls, 1 cancelled, 1 file, gpt-6-luna, 113,154 input and 1,266 output tokens, $0.003713, session sess_d368405382d5f891\nerror: non-interactive prompt requested permission; rerun with --prompt-permission-mode auto-approve-ask to answer every Ask in this run with Allow/Once, or settle this call durably by adding its rule to your User or Local settings: `[permissions]` `allow = [\"NetCommand(npm view *)\"]`"}}
+{"timestamp":"2026-12-20T17:29:07.999Z","level":"info","agent":"lantern","event":"run","fingerprint":"71b41e90f2c0cbcf","data":{}}
+{"timestamp":"2026-12-20T17:30:03.870Z","level":"info","agent":"lantern","event":"fix","fingerprint":"71b41e90f2c0cbcf","data":{"status":"fixed","commit":"3c0457f34389754d1bb115a4a9e733724688185e"}}
+{"timestamp":"2026-12-20T17:30:43.206Z","level":"info","agent":"lantern","event":"gate","fingerprint":"71b41e90f2c0cbcf","data":{"status":"opened","url":"https://github.com/yadnyeshkolte/NodeGoat/pull/10","number":10}}
+{"timestamp":"2026-12-20T17:30:43.215Z","level":"info","agent":"lantern","event":"run","fingerprint":"391ab2a50de0dbcd","data":{}}
+{"timestamp":"2026-12-20T17:32:29.175Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":7,"patrols":2,"active":true}}
+{"timestamp":"2026-12-20T17:32:44.531Z","level":"info","agent":"lantern","event":"fix","fingerprint":"391ab2a50de0dbcd","data":{"status":"failed","exitCode":143,"stderr":"tirion: session sess_31549a7999de5d02\ntool: grep, \"body-parser\"|\"version\": \"1\\.|GHSA-qwcr-r2fm-qrc7\ntool: read_slice, package-lock.json\ntool: grep, body-parser\ntool: grep, \"node_modules/body-parser\"|\"body-parser\": \\{|\"body-parser\": \"1.18.3\"|\"version\": \"1.18.3\"\npermission: allowed once: the selected permission was applied\ntool: shell, npm view body-parser@1.20.3 dist.integrity dist.tarball dependencies --json\ntool: task_output, 5\ntool: read_slice\ntool: apply_patch, package-lock.json\n\nwarning: terminated; stopping after the current step, and retained background work gets one bounded grace to stop its own child processes; send the signal again to exit now, keeping only the last committed session state\ntirion: cancelled after 2m 00s, 8 tool calls, 1 running, 1 file, gpt-6-luna, 110,034 input and 2,065 output tokens, $0.003933, session sess_31549a7999de5d02\nerror: interrupted by termination signal (SIGTERM)\n  next: continue it in the session with `tirion --resume sess_31549a7999de5d02`"}}
+{"timestamp":"2026-12-20T17:32:48.753Z","level":"info","agent":"lantern","event":"run","fingerprint":"56208bdf55fd8496","data":{}}
+{"timestamp":"2026-12-20T17:33:39.957Z","level":"info","agent":"lantern","event":"fix","fingerprint":"56208bdf55fd8496","data":{"status":"failed","exitCode":1,"stderr":"tirion: session sess_dea0a6d80f472c28\ntool: grep, \"brace-expansion\"|\"version\":\ntool: read_slice, package-lock.json\ntool: grep, brace-expansion\ntool: read_slice, package-lock.json\ntool: read_slice, package-lock.json\ntool: shell, npm view brace-expansion@1.1.12 dist --json\ntool: shell, npm view brace-expansion@1.1.12 dist --json, cancelled\ntool: apply_patch\ntool: apply_patch, failed: apply_patch requires at least one operation; `operations` must be a nonempty array\npermission: shell, npm view brace-expansion@1.1.12 dist --json, denied under fail-on-ask: Auto wasn't sure enough to approve this; asking you\npermission: shell, npm view brace-expansion@1.1.12 dist --json, denied once: the selected --prompt-permission-mode denied this request; choose allow-and-record or auto-approve-ask to allow eligible requests; the permission was applied\ntirion: failed after 50s, 7 tool calls, 2 incomplete, 1 file, gpt-6-luna, 118,862 input and 994 output tokens, $0.002753, session sess_dea0a6d80f472c28\nerror: non-interactive prompt requested permission; rerun with --prompt-permission-mode auto-approve-ask to answer every Ask in this run with Allow/Once, or settle this call durably by adding its rule to your User or Local settings: `[permissions]` `allow = [\"NetCommand(npm view *)\"]`"}}
+{"timestamp":"2026-12-20T17:33:44.270Z","level":"info","agent":"lantern","event":"run","fingerprint":"32e9a6ec2d781e82","data":{}}
+{"timestamp":"2026-12-20T17:34:22.014Z","level":"info","agent":"lantern","event":"fix","fingerprint":"32e9a6ec2d781e82","data":{"status":"fixed","commit":"c26a4d209b6d68677bd07fb0c5cf8eb0ea04ef31"}}
+{"timestamp":"2026-12-20T17:35:01.585Z","level":"info","agent":"lantern","event":"gate","fingerprint":"32e9a6ec2d781e82","data":{"status":"opened","url":"https://github.com/yadnyeshkolte/NodeGoat/pull/11","number":11}}
+{"timestamp":"2026-12-20T17:35:01.597Z","level":"info","agent":"lantern","event":"cap-reached","fingerprint":null,"data":{"tirionRuns":10,"maxRuns":10}}
+{"timestamp":"2026-12-20T17:37:29.275Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":2,"active":false}}
+{"timestamp":"2026-12-20T17:42:29.314Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":2,"active":false}}
+{"timestamp":"2026-12-20T17:47:29.366Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":2,"active":false}}
+{"timestamp":"2026-12-20T17:52:29.467Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":2,"active":false}}
+{"timestamp":"2026-12-20T17:57:29.567Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":2,"active":false}}
+{"timestamp":"2026-12-20T18:02:29.666Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":2,"active":false}}
+{"timestamp":"2026-12-20T18:05:13.363Z","level":"info","agent":"lantern","event":"patrol","fingerprint":null,"data":{"findings":398,"queue":69,"workflow":"lantern-patrol"}}
+{"timestamp":"2026-12-20T18:05:13.366Z","level":"info","agent":"lantern","event":"skip","fingerprint":"0823b45b2f8b7694","data":{"message":"skip fp=0823b45b2f8b7694 (done)"}}
+{"timestamp":"2026-12-20T18:05:13.369Z","level":"info","agent":"lantern","event":"skip","fingerprint":"93c89a7efadc4c9f","data":{"message":"skip fp=93c89a7efadc4c9f (done)"}}
+{"timestamp":"2026-12-20T18:05:13.375Z","level":"info","agent":"lantern","event":"skip","fingerprint":"ef18f5fe8c74eeeb","data":{"message":"skip fp=ef18f5fe8c74eeeb (covered)"}}
+{"timestamp":"2026-12-20T18:05:13.377Z","level":"info","agent":"lantern","event":"skip","fingerprint":"31dee0b190264cbb","data":{"message":"skip fp=31dee0b190264cbb (covered)"}}
+{"timestamp":"2026-12-20T18:05:13.381Z","level":"info","agent":"lantern","event":"skip","fingerprint":"57f7e7471d5600b7","data":{"message":"skip fp=57f7e7471d5600b7 (done)"}}
+{"timestamp":"2026-12-20T18:05:13.383Z","level":"info","agent":"lantern","event":"skip","fingerprint":"56c17f78bd83b8a6","data":{"message":"skip fp=56c17f78bd83b8a6 (done)"}}
+{"timestamp":"2026-12-20T18:05:13.385Z","level":"info","agent":"lantern","event":"skip","fingerprint":"5a26ac62ba6918fe","data":{"message":"skip fp=5a26ac62ba6918fe (done)"}}
+{"timestamp":"2026-12-20T18:05:13.388Z","level":"info","agent":"lantern","event":"skip","fingerprint":"69a04cd9f3090c79","data":{"message":"skip fp=69a04cd9f3090c79 (covered)"}}
+{"timestamp":"2026-12-20T18:05:13.390Z","level":"info","agent":"lantern","event":"skip","fingerprint":"b08b01b19f7f6740","data":{"message":"skip fp=b08b01b19f7f6740 (covered)"}}
+{"timestamp":"2026-12-20T18:05:13.392Z","level":"info","agent":"lantern","event":"skip","fingerprint":"c9e6ba74afd79452","data":{"message":"skip fp=c9e6ba74afd79452 (covered)"}}
+{"timestamp":"2026-12-20T18:05:13.394Z","level":"info","agent":"lantern","event":"skip","fingerprint":"c5bbf2b443c2a683","data":{"message":"skip fp=c5bbf2b443c2a683 (done)"}}
+{"timestamp":"2026-12-20T18:05:13.396Z","level":"info","agent":"lantern","event":"skip","fingerprint":"b4dc27eb8fa8bd39","data":{"message":"skip fp=b4dc27eb8fa8bd39 (done)"}}
+{"timestamp":"2026-12-20T18:05:13.402Z","level":"info","agent":"lantern","event":"cap-reached","fingerprint":null,"data":{"tirionRuns":10,"maxRuns":10}}
+{"timestamp":"2026-12-20T18:05:13.404Z","level":"info","agent":"lantern","event":"skip","fingerprint":"71b41e90f2c0cbcf","data":{"message":"skip fp=71b41e90f2c0cbcf (done)"}}
+{"timestamp":"2026-12-20T18:05:13.410Z","level":"info","agent":"lantern","event":"skip","fingerprint":"32e9a6ec2d781e82","data":{"message":"skip fp=32e9a6ec2d781e82 (done)"}}
+{"timestamp":"2026-12-20T18:07:29.671Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":3,"active":false}}
+{"timestamp":"2026-12-20T18:12:29.772Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":3,"active":false}}
+{"timestamp":"2026-12-20T18:17:29.873Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":3,"active":false}}
+{"timestamp":"2026-12-20T18:22:29.944Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":3,"active":false}}
+{"timestamp":"2026-12-20T18:27:29.977Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":3,"active":false}}
+{"timestamp":"2026-12-20T18:32:30.030Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":3,"active":false}}
+{"timestamp":"2026-12-20T18:35:22.058Z","level":"info","agent":"lantern","event":"patrol","fingerprint":null,"data":{"findings":398,"queue":69,"workflow":"lantern-patrol"}}
+{"timestamp":"2026-12-20T18:35:22.061Z","level":"info","agent":"lantern","event":"skip","fingerprint":"0823b45b2f8b7694","data":{"message":"skip fp=0823b45b2f8b7694 (done)"}}
+{"timestamp":"2026-12-20T18:35:22.064Z","level":"info","agent":"lantern","event":"skip","fingerprint":"93c89a7efadc4c9f","data":{"message":"skip fp=93c89a7efadc4c9f (done)"}}
+{"timestamp":"2026-12-20T18:35:22.067Z","level":"info","agent":"lantern","event":"skip","fingerprint":"ef18f5fe8c74eeeb","data":{"message":"skip fp=ef18f5fe8c74eeeb (covered)"}}
+{"timestamp":"2026-12-20T18:35:22.069Z","level":"info","agent":"lantern","event":"skip","fingerprint":"31dee0b190264cbb","data":{"message":"skip fp=31dee0b190264cbb (covered)"}}
+{"timestamp":"2026-12-20T18:35:22.072Z","level":"info","agent":"lantern","event":"skip","fingerprint":"57f7e7471d5600b7","data":{"message":"skip fp=57f7e7471d5600b7 (done)"}}
+{"timestamp":"2026-12-20T18:35:22.074Z","level":"info","agent":"lantern","event":"skip","fingerprint":"56c17f78bd83b8a6","data":{"message":"skip fp=56c17f78bd83b8a6 (done)"}}
+{"timestamp":"2026-12-20T18:35:22.077Z","level":"info","agent":"lantern","event":"skip","fingerprint":"5a26ac62ba6918fe","data":{"message":"skip fp=5a26ac62ba6918fe (done)"}}
+{"timestamp":"2026-12-20T18:35:22.079Z","level":"info","agent":"lantern","event":"skip","fingerprint":"69a04cd9f3090c79","data":{"message":"skip fp=69a04cd9f3090c79 (covered)"}}
+{"timestamp":"2026-12-20T18:35:22.082Z","level":"info","agent":"lantern","event":"skip","fingerprint":"b08b01b19f7f6740","data":{"message":"skip fp=b08b01b19f7f6740 (covered)"}}
+{"timestamp":"2026-12-20T18:35:22.084Z","level":"info","agent":"lantern","event":"skip","fingerprint":"c9e6ba74afd79452","data":{"message":"skip fp=c9e6ba74afd79452 (covered)"}}
+{"timestamp":"2026-12-20T18:35:22.087Z","level":"info","agent":"lantern","event":"skip","fingerprint":"c5bbf2b443c2a683","data":{"message":"skip fp=c5bbf2b443c2a683 (done)"}}
+{"timestamp":"2026-12-20T18:35:22.089Z","level":"info","agent":"lantern","event":"skip","fingerprint":"b4dc27eb8fa8bd39","data":{"message":"skip fp=b4dc27eb8fa8bd39 (done)"}}
+{"timestamp":"2026-12-20T18:35:22.092Z","level":"info","agent":"lantern","event":"cap-reached","fingerprint":null,"data":{"tirionRuns":10,"maxRuns":10}}
+{"timestamp":"2026-12-20T18:35:22.094Z","level":"info","agent":"lantern","event":"skip","fingerprint":"71b41e90f2c0cbcf","data":{"message":"skip fp=71b41e90f2c0cbcf (done)"}}
+{"timestamp":"2026-12-20T18:35:22.104Z","level":"info","agent":"lantern","event":"skip","fingerprint":"32e9a6ec2d781e82","data":{"message":"skip fp=32e9a6ec2d781e82 (done)"}}
+{"timestamp":"2026-12-20T18:37:30.058Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":4,"active":false}}
+{"timestamp":"2026-12-20T18:42:30.159Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":4,"active":false}}
+{"timestamp":"2026-12-20T18:47:30.238Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":4,"active":false}}
+{"timestamp":"2026-12-20T18:52:30.283Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":4,"active":false}}
+{"timestamp":"2026-12-20T18:57:30.383Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":4,"active":false}}
+{"timestamp":"2026-12-20T19:02:30.453Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":4,"active":false}}
+{"timestamp":"2026-12-20T19:05:30.219Z","level":"info","agent":"lantern","event":"patrol","fingerprint":null,"data":{"findings":398,"queue":69,"workflow":"lantern-patrol"}}
+{"timestamp":"2026-12-20T19:05:30.221Z","level":"info","agent":"lantern","event":"skip","fingerprint":"0823b45b2f8b7694","data":{"message":"skip fp=0823b45b2f8b7694 (done)"}}
+{"timestamp":"2026-12-20T19:05:30.223Z","level":"info","agent":"lantern","event":"skip","fingerprint":"93c89a7efadc4c9f","data":{"message":"skip fp=93c89a7efadc4c9f (done)"}}
+{"timestamp":"2026-12-20T19:05:30.225Z","level":"info","agent":"lantern","event":"skip","fingerprint":"ef18f5fe8c74eeeb","data":{"message":"skip fp=ef18f5fe8c74eeeb (covered)"}}
+{"timestamp":"2026-12-20T19:05:30.227Z","level":"info","agent":"lantern","event":"skip","fingerprint":"31dee0b190264cbb","data":{"message":"skip fp=31dee0b190264cbb (covered)"}}
+{"timestamp":"2026-12-20T19:05:30.229Z","level":"info","agent":"lantern","event":"skip","fingerprint":"57f7e7471d5600b7","data":{"message":"skip fp=57f7e7471d5600b7 (done)"}}
+{"timestamp":"2026-12-20T19:05:30.231Z","level":"info","agent":"lantern","event":"skip","fingerprint":"56c17f78bd83b8a6","data":{"message":"skip fp=56c17f78bd83b8a6 (done)"}}
+{"timestamp":"2026-12-20T19:05:30.233Z","level":"info","agent":"lantern","event":"skip","fingerprint":"5a26ac62ba6918fe","data":{"message":"skip fp=5a26ac62ba6918fe (done)"}}
+{"timestamp":"2026-12-20T19:05:30.235Z","level":"info","agent":"lantern","event":"skip","fingerprint":"69a04cd9f3090c79","data":{"message":"skip fp=69a04cd9f3090c79 (covered)"}}
+{"timestamp":"2026-12-20T19:05:30.237Z","level":"info","agent":"lantern","event":"skip","fingerprint":"b08b01b19f7f6740","data":{"message":"skip fp=b08b01b19f7f6740 (covered)"}}
+{"timestamp":"2026-12-20T19:05:30.239Z","level":"info","agent":"lantern","event":"skip","fingerprint":"c9e6ba74afd79452","data":{"message":"skip fp=c9e6ba74afd79452 (covered)"}}
+{"timestamp":"2026-12-20T19:05:30.241Z","level":"info","agent":"lantern","event":"skip","fingerprint":"c5bbf2b443c2a683","data":{"message":"skip fp=c5bbf2b443c2a683 (done)"}}
+{"timestamp":"2026-12-20T19:05:30.243Z","level":"info","agent":"lantern","event":"skip","fingerprint":"b4dc27eb8fa8bd39","data":{"message":"skip fp=b4dc27eb8fa8bd39 (done)"}}
+{"timestamp":"2026-12-20T19:05:30.245Z","level":"info","agent":"lantern","event":"cap-reached","fingerprint":null,"data":{"tirionRuns":10,"maxRuns":10}}
+{"timestamp":"2026-12-20T19:05:30.247Z","level":"info","agent":"lantern","event":"skip","fingerprint":"71b41e90f2c0cbcf","data":{"message":"skip fp=71b41e90f2c0cbcf (done)"}}
+{"timestamp":"2026-12-20T19:05:30.253Z","level":"info","agent":"lantern","event":"skip","fingerprint":"32e9a6ec2d781e82","data":{"message":"skip fp=32e9a6ec2d781e82 (done)"}}
+{"timestamp":"2026-12-20T19:07:30.551Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":5,"active":false}}
+{"timestamp":"2026-12-20T19:12:30.651Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":5,"active":false}}
+{"timestamp":"2026-12-20T19:17:30.751Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":5,"active":false}}
+{"timestamp":"2026-12-20T19:22:30.755Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":5,"active":false}}
+{"timestamp":"2026-12-20T19:27:30.856Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":5,"active":false}}
+{"timestamp":"2026-12-20T19:32:30.938Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":5,"active":false}}
+{"timestamp":"2026-12-20T19:35:47.632Z","level":"info","agent":"lantern","event":"patrol","fingerprint":null,"data":{"findings":398,"queue":69,"workflow":"lantern-patrol"}}
+{"timestamp":"2026-12-20T19:35:47.637Z","level":"info","agent":"lantern","event":"skip","fingerprint":"0823b45b2f8b7694","data":{"message":"skip fp=0823b45b2f8b7694 (done)"}}
+{"timestamp":"2026-12-20T19:35:47.643Z","level":"info","agent":"lantern","event":"skip","fingerprint":"93c89a7efadc4c9f","data":{"message":"skip fp=93c89a7efadc4c9f (done)"}}
+{"timestamp":"2026-12-20T19:35:47.649Z","level":"info","agent":"lantern","event":"skip","fingerprint":"ef18f5fe8c74eeeb","data":{"message":"skip fp=ef18f5fe8c74eeeb (covered)"}}
+{"timestamp":"2026-12-20T19:35:47.655Z","level":"info","agent":"lantern","event":"skip","fingerprint":"31dee0b190264cbb","data":{"message":"skip fp=31dee0b190264cbb (covered)"}}
+{"timestamp":"2026-12-20T19:35:47.661Z","level":"info","agent":"lantern","event":"skip","fingerprint":"57f7e7471d5600b7","data":{"message":"skip fp=57f7e7471d5600b7 (done)"}}
+{"timestamp":"2026-12-20T19:35:47.667Z","level":"info","agent":"lantern","event":"skip","fingerprint":"56c17f78bd83b8a6","data":{"message":"skip fp=56c17f78bd83b8a6 (done)"}}
+{"timestamp":"2026-12-20T19:35:47.674Z","level":"info","agent":"lantern","event":"skip","fingerprint":"5a26ac62ba6918fe","data":{"message":"skip fp=5a26ac62ba6918fe (done)"}}
+{"timestamp":"2026-12-20T19:35:47.678Z","level":"info","agent":"lantern","event":"skip","fingerprint":"69a04cd9f3090c79","data":{"message":"skip fp=69a04cd9f3090c79 (covered)"}}
+{"timestamp":"2026-12-20T19:35:47.682Z","level":"info","agent":"lantern","event":"skip","fingerprint":"b08b01b19f7f6740","data":{"message":"skip fp=b08b01b19f7f6740 (covered)"}}
+{"timestamp":"2026-12-20T19:35:47.686Z","level":"info","agent":"lantern","event":"skip","fingerprint":"c9e6ba74afd79452","data":{"message":"skip fp=c9e6ba74afd79452 (covered)"}}
+{"timestamp":"2026-12-20T19:35:47.690Z","level":"info","agent":"lantern","event":"skip","fingerprint":"c5bbf2b443c2a683","data":{"message":"skip fp=c5bbf2b443c2a683 (done)"}}
+{"timestamp":"2026-12-20T19:35:47.692Z","level":"info","agent":"lantern","event":"skip","fingerprint":"b4dc27eb8fa8bd39","data":{"message":"skip fp=b4dc27eb8fa8bd39 (done)"}}
+{"timestamp":"2026-12-20T19:35:47.695Z","level":"info","agent":"lantern","event":"cap-reached","fingerprint":null,"data":{"tirionRuns":10,"maxRuns":10}}
+{"timestamp":"2026-12-20T19:35:47.697Z","level":"info","agent":"lantern","event":"skip","fingerprint":"71b41e90f2c0cbcf","data":{"message":"skip fp=71b41e90f2c0cbcf (done)"}}
+{"timestamp":"2026-12-20T19:35:47.703Z","level":"info","agent":"lantern","event":"skip","fingerprint":"32e9a6ec2d781e82","data":{"message":"skip fp=32e9a6ec2d781e82 (done)"}}
+{"timestamp":"2026-12-20T19:37:30.945Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":6,"active":false}}
+{"timestamp":"2026-12-20T19:42:31.031Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":6,"active":false}}
+{"timestamp":"2026-12-20T19:47:31.094Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":6,"active":false}}
+{"timestamp":"2026-12-20T19:52:31.156Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":6,"active":false}}
+{"timestamp":"2026-12-20T19:57:31.257Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":6,"active":false}}
+{"timestamp":"2026-12-20T20:02:31.358Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":6,"active":false}}
+{"timestamp":"2026-12-20T20:05:57.019Z","level":"info","agent":"lantern","event":"patrol","fingerprint":null,"data":{"findings":398,"queue":69,"workflow":"lantern-patrol"}}
+{"timestamp":"2026-12-20T20:05:57.023Z","level":"info","agent":"lantern","event":"skip","fingerprint":"0823b45b2f8b7694","data":{"message":"skip fp=0823b45b2f8b7694 (done)"}}
+{"timestamp":"2026-12-20T20:05:57.025Z","level":"info","agent":"lantern","event":"skip","fingerprint":"93c89a7efadc4c9f","data":{"message":"skip fp=93c89a7efadc4c9f (done)"}}
+{"timestamp":"2026-12-20T20:05:57.028Z","level":"info","agent":"lantern","event":"skip","fingerprint":"ef18f5fe8c74eeeb","data":{"message":"skip fp=ef18f5fe8c74eeeb (covered)"}}
+{"timestamp":"2026-12-20T20:05:57.031Z","level":"info","agent":"lantern","event":"skip","fingerprint":"31dee0b190264cbb","data":{"message":"skip fp=31dee0b190264cbb (covered)"}}
+{"timestamp":"2026-12-20T20:05:57.033Z","level":"info","agent":"lantern","event":"skip","fingerprint":"57f7e7471d5600b7","data":{"message":"skip fp=57f7e7471d5600b7 (done)"}}
+{"timestamp":"2026-12-20T20:05:57.035Z","level":"info","agent":"lantern","event":"skip","fingerprint":"56c17f78bd83b8a6","data":{"message":"skip fp=56c17f78bd83b8a6 (done)"}}
+{"timestamp":"2026-12-20T20:05:57.037Z","level":"info","agent":"lantern","event":"skip","fingerprint":"5a26ac62ba6918fe","data":{"message":"skip fp=5a26ac62ba6918fe (done)"}}
+{"timestamp":"2026-12-20T20:05:57.040Z","level":"info","agent":"lantern","event":"skip","fingerprint":"69a04cd9f3090c79","data":{"message":"skip fp=69a04cd9f3090c79 (covered)"}}
+{"timestamp":"2026-12-20T20:05:57.042Z","level":"info","agent":"lantern","event":"skip","fingerprint":"b08b01b19f7f6740","data":{"message":"skip fp=b08b01b19f7f6740 (covered)"}}
+{"timestamp":"2026-12-20T20:05:57.044Z","level":"info","agent":"lantern","event":"skip","fingerprint":"c9e6ba74afd79452","data":{"message":"skip fp=c9e6ba74afd79452 (covered)"}}
+{"timestamp":"2026-12-20T20:05:57.046Z","level":"info","agent":"lantern","event":"skip","fingerprint":"c5bbf2b443c2a683","data":{"message":"skip fp=c5bbf2b443c2a683 (done)"}}
+{"timestamp":"2026-12-20T20:05:57.049Z","level":"info","agent":"lantern","event":"skip","fingerprint":"b4dc27eb8fa8bd39","data":{"message":"skip fp=b4dc27eb8fa8bd39 (done)"}}
+{"timestamp":"2026-12-20T20:05:57.051Z","level":"info","agent":"lantern","event":"cap-reached","fingerprint":null,"data":{"tirionRuns":10,"maxRuns":10}}
+{"timestamp":"2026-12-20T20:05:57.054Z","level":"info","agent":"lantern","event":"skip","fingerprint":"71b41e90f2c0cbcf","data":{"message":"skip fp=71b41e90f2c0cbcf (done)"}}
+{"timestamp":"2026-12-20T20:05:57.063Z","level":"info","agent":"lantern","event":"skip","fingerprint":"32e9a6ec2d781e82","data":{"message":"skip fp=32e9a6ec2d781e82 (done)"}}
+{"timestamp":"2026-12-20T20:07:31.441Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":7,"active":false}}
+{"timestamp":"2026-12-20T20:12:31.541Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":7,"active":false}}
+{"timestamp":"2026-12-20T20:17:31.638Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":7,"active":false}}
+{"timestamp":"2026-12-20T20:22:31.739Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":7,"active":false}}
+{"timestamp":"2026-12-20T20:27:31.839Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":7,"active":false}}
+{"timestamp":"2026-12-20T20:32:31.939Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":7,"active":false}}
+{"timestamp":"2026-12-20T20:36:08.215Z","level":"info","agent":"lantern","event":"patrol","fingerprint":null,"data":{"findings":398,"queue":69,"workflow":"lantern-patrol"}}
+{"timestamp":"2026-12-20T20:36:08.217Z","level":"info","agent":"lantern","event":"skip","fingerprint":"0823b45b2f8b7694","data":{"message":"skip fp=0823b45b2f8b7694 (done)"}}
+{"timestamp":"2026-12-20T20:36:08.220Z","level":"info","agent":"lantern","event":"skip","fingerprint":"93c89a7efadc4c9f","data":{"message":"skip fp=93c89a7efadc4c9f (done)"}}
+{"timestamp":"2026-12-20T20:36:08.222Z","level":"info","agent":"lantern","event":"skip","fingerprint":"ef18f5fe8c74eeeb","data":{"message":"skip fp=ef18f5fe8c74eeeb (covered)"}}
+{"timestamp":"2026-12-20T20:36:08.225Z","level":"info","agent":"lantern","event":"skip","fingerprint":"31dee0b190264cbb","data":{"message":"skip fp=31dee0b190264cbb (covered)"}}
+{"timestamp":"2026-12-20T20:36:08.227Z","level":"info","agent":"lantern","event":"skip","fingerprint":"57f7e7471d5600b7","data":{"message":"skip fp=57f7e7471d5600b7 (done)"}}
+{"timestamp":"2026-12-20T20:36:08.229Z","level":"info","agent":"lantern","event":"skip","fingerprint":"56c17f78bd83b8a6","data":{"message":"skip fp=56c17f78bd83b8a6 (done)"}}
+{"timestamp":"2026-12-20T20:36:08.231Z","level":"info","agent":"lantern","event":"skip","fingerprint":"5a26ac62ba6918fe","data":{"message":"skip fp=5a26ac62ba6918fe (done)"}}
+{"timestamp":"2026-12-20T20:36:08.233Z","level":"info","agent":"lantern","event":"skip","fingerprint":"69a04cd9f3090c79","data":{"message":"skip fp=69a04cd9f3090c79 (covered)"}}
+{"timestamp":"2026-12-20T20:36:08.235Z","level":"info","agent":"lantern","event":"skip","fingerprint":"b08b01b19f7f6740","data":{"message":"skip fp=b08b01b19f7f6740 (covered)"}}
+{"timestamp":"2026-12-20T20:36:08.237Z","level":"info","agent":"lantern","event":"skip","fingerprint":"c9e6ba74afd79452","data":{"message":"skip fp=c9e6ba74afd79452 (covered)"}}
+{"timestamp":"2026-12-20T20:36:08.239Z","level":"info","agent":"lantern","event":"skip","fingerprint":"c5bbf2b443c2a683","data":{"message":"skip fp=c5bbf2b443c2a683 (done)"}}
+{"timestamp":"2026-12-20T20:36:08.241Z","level":"info","agent":"lantern","event":"skip","fingerprint":"b4dc27eb8fa8bd39","data":{"message":"skip fp=b4dc27eb8fa8bd39 (done)"}}
+{"timestamp":"2026-12-20T20:36:08.243Z","level":"info","agent":"lantern","event":"cap-reached","fingerprint":null,"data":{"tirionRuns":10,"maxRuns":10}}
+{"timestamp":"2026-12-20T20:36:08.244Z","level":"info","agent":"lantern","event":"skip","fingerprint":"71b41e90f2c0cbcf","data":{"message":"skip fp=71b41e90f2c0cbcf (done)"}}
+{"timestamp":"2026-12-20T20:36:08.250Z","level":"info","agent":"lantern","event":"skip","fingerprint":"32e9a6ec2d781e82","data":{"message":"skip fp=32e9a6ec2d781e82 (done)"}}
+{"timestamp":"2026-12-20T20:37:32.023Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":8,"active":false}}
+{"timestamp":"2026-12-20T20:42:32.114Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":8,"active":false}}
+{"timestamp":"2026-12-20T20:47:32.215Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":8,"active":false}}
+{"timestamp":"2026-12-20T20:52:32.315Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":8,"active":false}}
+{"timestamp":"2026-12-20T20:57:32.415Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":8,"active":false}}
+{"timestamp":"2026-12-20T21:02:32.515Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":8,"active":false}}
+{"timestamp":"2026-12-20T21:06:16.729Z","level":"info","agent":"lantern","event":"patrol","fingerprint":null,"data":{"findings":398,"queue":69,"workflow":"lantern-patrol"}}
+{"timestamp":"2026-12-20T21:06:16.734Z","level":"info","agent":"lantern","event":"skip","fingerprint":"0823b45b2f8b7694","data":{"message":"skip fp=0823b45b2f8b7694 (done)"}}
+{"timestamp":"2026-12-20T21:06:16.737Z","level":"info","agent":"lantern","event":"skip","fingerprint":"93c89a7efadc4c9f","data":{"message":"skip fp=93c89a7efadc4c9f (done)"}}
+{"timestamp":"2026-12-20T21:06:16.739Z","level":"info","agent":"lantern","event":"skip","fingerprint":"ef18f5fe8c74eeeb","data":{"message":"skip fp=ef18f5fe8c74eeeb (covered)"}}
+{"timestamp":"2026-12-20T21:06:16.742Z","level":"info","agent":"lantern","event":"skip","fingerprint":"31dee0b190264cbb","data":{"message":"skip fp=31dee0b190264cbb (covered)"}}
+{"timestamp":"2026-12-20T21:06:16.744Z","level":"info","agent":"lantern","event":"skip","fingerprint":"57f7e7471d5600b7","data":{"message":"skip fp=57f7e7471d5600b7 (done)"}}
+{"timestamp":"2026-12-20T21:06:16.746Z","level":"info","agent":"lantern","event":"skip","fingerprint":"56c17f78bd83b8a6","data":{"message":"skip fp=56c17f78bd83b8a6 (done)"}}
+{"timestamp":"2026-12-20T21:06:16.748Z","level":"info","agent":"lantern","event":"skip","fingerprint":"5a26ac62ba6918fe","data":{"message":"skip fp=5a26ac62ba6918fe (done)"}}
+{"timestamp":"2026-12-20T21:06:16.750Z","level":"info","agent":"lantern","event":"skip","fingerprint":"69a04cd9f3090c79","data":{"message":"skip fp=69a04cd9f3090c79 (covered)"}}
+{"timestamp":"2026-12-20T21:06:16.752Z","level":"info","agent":"lantern","event":"skip","fingerprint":"b08b01b19f7f6740","data":{"message":"skip fp=b08b01b19f7f6740 (covered)"}}
+{"timestamp":"2026-12-20T21:06:16.754Z","level":"info","agent":"lantern","event":"skip","fingerprint":"c9e6ba74afd79452","data":{"message":"skip fp=c9e6ba74afd79452 (covered)"}}
+{"timestamp":"2026-12-20T21:06:16.756Z","level":"info","agent":"lantern","event":"skip","fingerprint":"c5bbf2b443c2a683","data":{"message":"skip fp=c5bbf2b443c2a683 (done)"}}
+{"timestamp":"2026-12-20T21:06:16.758Z","level":"info","agent":"lantern","event":"skip","fingerprint":"b4dc27eb8fa8bd39","data":{"message":"skip fp=b4dc27eb8fa8bd39 (done)"}}
+{"timestamp":"2026-12-20T21:06:16.760Z","level":"info","agent":"lantern","event":"cap-reached","fingerprint":null,"data":{"tirionRuns":10,"maxRuns":10}}
+{"timestamp":"2026-12-20T21:06:16.763Z","level":"info","agent":"lantern","event":"skip","fingerprint":"71b41e90f2c0cbcf","data":{"message":"skip fp=71b41e90f2c0cbcf (done)"}}
+{"timestamp":"2026-12-20T21:06:16.773Z","level":"info","agent":"lantern","event":"skip","fingerprint":"32e9a6ec2d781e82","data":{"message":"skip fp=32e9a6ec2d781e82 (done)"}}
+{"timestamp":"2026-12-20T21:07:32.520Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":9,"active":false}}
+{"timestamp":"2026-12-20T21:12:32.561Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":9,"active":false}}
+{"timestamp":"2026-12-20T21:17:32.607Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":9,"active":false}}
+{"timestamp":"2026-12-20T21:22:32.707Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":9,"active":false}}
+{"timestamp":"2026-12-20T21:27:32.800Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":9,"active":false}}
+{"timestamp":"2026-12-20T21:32:32.898Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":9,"active":false}}
+{"timestamp":"2026-12-20T21:36:24.767Z","level":"info","agent":"lantern","event":"patrol","fingerprint":null,"data":{"findings":398,"queue":69,"workflow":"lantern-patrol"}}
+{"timestamp":"2026-12-20T21:36:24.770Z","level":"info","agent":"lantern","event":"skip","fingerprint":"0823b45b2f8b7694","data":{"message":"skip fp=0823b45b2f8b7694 (done)"}}
+{"timestamp":"2026-12-20T21:36:24.773Z","level":"info","agent":"lantern","event":"skip","fingerprint":"93c89a7efadc4c9f","data":{"message":"skip fp=93c89a7efadc4c9f (done)"}}
+{"timestamp":"2026-12-20T21:36:24.776Z","level":"info","agent":"lantern","event":"skip","fingerprint":"ef18f5fe8c74eeeb","data":{"message":"skip fp=ef18f5fe8c74eeeb (covered)"}}
+{"timestamp":"2026-12-20T21:36:24.778Z","level":"info","agent":"lantern","event":"skip","fingerprint":"31dee0b190264cbb","data":{"message":"skip fp=31dee0b190264cbb (covered)"}}
+{"timestamp":"2026-12-20T21:36:24.781Z","level":"info","agent":"lantern","event":"skip","fingerprint":"57f7e7471d5600b7","data":{"message":"skip fp=57f7e7471d5600b7 (done)"}}
+{"timestamp":"2026-12-20T21:36:24.783Z","level":"info","agent":"lantern","event":"skip","fingerprint":"56c17f78bd83b8a6","data":{"message":"skip fp=56c17f78bd83b8a6 (done)"}}
+{"timestamp":"2026-12-20T21:36:24.785Z","level":"info","agent":"lantern","event":"skip","fingerprint":"5a26ac62ba6918fe","data":{"message":"skip fp=5a26ac62ba6918fe (done)"}}
+{"timestamp":"2026-12-20T21:36:24.788Z","level":"info","agent":"lantern","event":"skip","fingerprint":"69a04cd9f3090c79","data":{"message":"skip fp=69a04cd9f3090c79 (covered)"}}
+{"timestamp":"2026-12-20T21:36:24.790Z","level":"info","agent":"lantern","event":"skip","fingerprint":"b08b01b19f7f6740","data":{"message":"skip fp=b08b01b19f7f6740 (covered)"}}
+{"timestamp":"2026-12-20T21:36:24.792Z","level":"info","agent":"lantern","event":"skip","fingerprint":"c9e6ba74afd79452","data":{"message":"skip fp=c9e6ba74afd79452 (covered)"}}
+{"timestamp":"2026-12-20T21:36:24.794Z","level":"info","agent":"lantern","event":"skip","fingerprint":"c5bbf2b443c2a683","data":{"message":"skip fp=c5bbf2b443c2a683 (done)"}}
+{"timestamp":"2026-12-20T21:36:24.797Z","level":"info","agent":"lantern","event":"skip","fingerprint":"b4dc27eb8fa8bd39","data":{"message":"skip fp=b4dc27eb8fa8bd39 (done)"}}
+{"timestamp":"2026-12-20T21:36:24.802Z","level":"info","agent":"lantern","event":"cap-reached","fingerprint":null,"data":{"tirionRuns":10,"maxRuns":10}}
+{"timestamp":"2026-12-20T21:36:24.804Z","level":"info","agent":"lantern","event":"skip","fingerprint":"71b41e90f2c0cbcf","data":{"message":"skip fp=71b41e90f2c0cbcf (done)"}}
+{"timestamp":"2026-12-20T21:36:24.810Z","level":"info","agent":"lantern","event":"skip","fingerprint":"32e9a6ec2d781e82","data":{"message":"skip fp=32e9a6ec2d781e82 (done)"}}
+{"timestamp":"2026-12-20T21:37:32.967Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":10,"active":false}}
+{"timestamp":"2026-12-20T21:42:32.970Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":10,"active":false}}
+{"timestamp":"2026-12-20T21:47:33.038Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":10,"active":false}}
+{"timestamp":"2026-12-20T21:52:33.126Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":10,"active":false}}
+{"timestamp":"2026-12-20T21:57:33.211Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":10,"active":false}}
+{"timestamp":"2026-12-20T22:02:33.243Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":10,"active":false}}
+{"timestamp":"2026-12-20T22:06:33.247Z","level":"info","agent":"lantern","event":"patrol","fingerprint":null,"data":{"findings":398,"queue":69,"workflow":"lantern-patrol"}}
+{"timestamp":"2026-12-20T22:06:33.250Z","level":"info","agent":"lantern","event":"skip","fingerprint":"0823b45b2f8b7694","data":{"message":"skip fp=0823b45b2f8b7694 (done)"}}
+{"timestamp":"2026-12-20T22:06:33.252Z","level":"info","agent":"lantern","event":"skip","fingerprint":"93c89a7efadc4c9f","data":{"message":"skip fp=93c89a7efadc4c9f (done)"}}
+{"timestamp":"2026-12-20T22:06:33.255Z","level":"info","agent":"lantern","event":"skip","fingerprint":"ef18f5fe8c74eeeb","data":{"message":"skip fp=ef18f5fe8c74eeeb (covered)"}}
+{"timestamp":"2026-12-20T22:06:33.259Z","level":"info","agent":"lantern","event":"skip","fingerprint":"31dee0b190264cbb","data":{"message":"skip fp=31dee0b190264cbb (covered)"}}
+{"timestamp":"2026-12-20T22:06:33.261Z","level":"info","agent":"lantern","event":"skip","fingerprint":"57f7e7471d5600b7","data":{"message":"skip fp=57f7e7471d5600b7 (done)"}}
+{"timestamp":"2026-12-20T22:06:33.263Z","level":"info","agent":"lantern","event":"skip","fingerprint":"56c17f78bd83b8a6","data":{"message":"skip fp=56c17f78bd83b8a6 (done)"}}
+{"timestamp":"2026-12-20T22:06:33.265Z","level":"info","agent":"lantern","event":"skip","fingerprint":"5a26ac62ba6918fe","data":{"message":"skip fp=5a26ac62ba6918fe (done)"}}
+{"timestamp":"2026-12-20T22:06:33.268Z","level":"info","agent":"lantern","event":"skip","fingerprint":"69a04cd9f3090c79","data":{"message":"skip fp=69a04cd9f3090c79 (covered)"}}
+{"timestamp":"2026-12-20T22:06:33.270Z","level":"info","agent":"lantern","event":"skip","fingerprint":"b08b01b19f7f6740","data":{"message":"skip fp=b08b01b19f7f6740 (covered)"}}
+{"timestamp":"2026-12-20T22:06:33.272Z","level":"info","agent":"lantern","event":"skip","fingerprint":"c9e6ba74afd79452","data":{"message":"skip fp=c9e6ba74afd79452 (covered)"}}
+{"timestamp":"2026-12-20T22:06:33.274Z","level":"info","agent":"lantern","event":"skip","fingerprint":"c5bbf2b443c2a683","data":{"message":"skip fp=c5bbf2b443c2a683 (done)"}}
+{"timestamp":"2026-12-20T22:06:33.276Z","level":"info","agent":"lantern","event":"skip","fingerprint":"b4dc27eb8fa8bd39","data":{"message":"skip fp=b4dc27eb8fa8bd39 (done)"}}
+{"timestamp":"2026-12-20T22:06:33.278Z","level":"info","agent":"lantern","event":"cap-reached","fingerprint":null,"data":{"tirionRuns":10,"maxRuns":10}}
+{"timestamp":"2026-12-20T22:06:33.280Z","level":"info","agent":"lantern","event":"skip","fingerprint":"71b41e90f2c0cbcf","data":{"message":"skip fp=71b41e90f2c0cbcf (done)"}}
+{"timestamp":"2026-12-20T22:06:33.286Z","level":"info","agent":"lantern","event":"skip","fingerprint":"32e9a6ec2d781e82","data":{"message":"skip fp=32e9a6ec2d781e82 (done)"}}
+{"timestamp":"2026-12-20T22:07:33.302Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":11,"active":false}}
+{"timestamp":"2026-12-20T22:12:33.402Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":11,"active":false}}
+{"timestamp":"2026-12-20T22:17:33.479Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":11,"active":false}}
+{"timestamp":"2026-12-20T22:22:33.556Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":11,"active":false}}
+{"timestamp":"2026-12-20T22:27:33.656Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":11,"active":false}}
+{"timestamp":"2026-12-20T22:32:33.756Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":11,"active":false}}
+{"timestamp":"2026-12-20T22:36:42.206Z","level":"info","agent":"lantern","event":"patrol","fingerprint":null,"data":{"findings":398,"queue":69,"workflow":"lantern-patrol"}}
+{"timestamp":"2026-12-20T22:36:42.209Z","level":"info","agent":"lantern","event":"skip","fingerprint":"0823b45b2f8b7694","data":{"message":"skip fp=0823b45b2f8b7694 (done)"}}
+{"timestamp":"2026-12-20T22:36:42.211Z","level":"info","agent":"lantern","event":"skip","fingerprint":"93c89a7efadc4c9f","data":{"message":"skip fp=93c89a7efadc4c9f (done)"}}
+{"timestamp":"2026-12-20T22:36:42.214Z","level":"info","agent":"lantern","event":"skip","fingerprint":"ef18f5fe8c74eeeb","data":{"message":"skip fp=ef18f5fe8c74eeeb (covered)"}}
+{"timestamp":"2026-12-20T22:36:42.216Z","level":"info","agent":"lantern","event":"skip","fingerprint":"31dee0b190264cbb","data":{"message":"skip fp=31dee0b190264cbb (covered)"}}
+{"timestamp":"2026-12-20T22:36:42.218Z","level":"info","agent":"lantern","event":"skip","fingerprint":"57f7e7471d5600b7","data":{"message":"skip fp=57f7e7471d5600b7 (done)"}}
+{"timestamp":"2026-12-20T22:36:42.220Z","level":"info","agent":"lantern","event":"skip","fingerprint":"56c17f78bd83b8a6","data":{"message":"skip fp=56c17f78bd83b8a6 (done)"}}
+{"timestamp":"2026-12-20T22:36:42.222Z","level":"info","agent":"lantern","event":"skip","fingerprint":"5a26ac62ba6918fe","data":{"message":"skip fp=5a26ac62ba6918fe (done)"}}
+{"timestamp":"2026-12-20T22:36:42.224Z","level":"info","agent":"lantern","event":"skip","fingerprint":"69a04cd9f3090c79","data":{"message":"skip fp=69a04cd9f3090c79 (covered)"}}
+{"timestamp":"2026-12-20T22:36:42.226Z","level":"info","agent":"lantern","event":"skip","fingerprint":"b08b01b19f7f6740","data":{"message":"skip fp=b08b01b19f7f6740 (covered)"}}
+{"timestamp":"2026-12-20T22:36:42.229Z","level":"info","agent":"lantern","event":"skip","fingerprint":"c9e6ba74afd79452","data":{"message":"skip fp=c9e6ba74afd79452 (covered)"}}
+{"timestamp":"2026-12-20T22:36:42.231Z","level":"info","agent":"lantern","event":"skip","fingerprint":"c5bbf2b443c2a683","data":{"message":"skip fp=c5bbf2b443c2a683 (done)"}}
+{"timestamp":"2026-12-20T22:36:42.233Z","level":"info","agent":"lantern","event":"skip","fingerprint":"b4dc27eb8fa8bd39","data":{"message":"skip fp=b4dc27eb8fa8bd39 (done)"}}
+{"timestamp":"2026-12-20T22:36:42.235Z","level":"info","agent":"lantern","event":"cap-reached","fingerprint":null,"data":{"tirionRuns":10,"maxRuns":10}}
+{"timestamp":"2026-12-20T22:36:42.238Z","level":"info","agent":"lantern","event":"skip","fingerprint":"71b41e90f2c0cbcf","data":{"message":"skip fp=71b41e90f2c0cbcf (done)"}}
+{"timestamp":"2026-12-20T22:36:42.250Z","level":"info","agent":"lantern","event":"skip","fingerprint":"32e9a6ec2d781e82","data":{"message":"skip fp=32e9a6ec2d781e82 (done)"}}
+{"timestamp":"2026-12-20T22:37:33.759Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":12,"active":false}}
+{"timestamp":"2026-12-20T22:42:33.859Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":12,"active":false}}
+{"timestamp":"2026-12-20T22:47:33.959Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":12,"active":false}}
+{"timestamp":"2026-12-20T22:52:34.026Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":12,"active":false}}
+{"timestamp":"2026-12-20T22:57:34.107Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":12,"active":false}}
+{"timestamp":"2026-12-20T23:02:34.208Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":12,"active":false}}
+{"timestamp":"2026-12-20T23:06:54.295Z","level":"info","agent":"lantern","event":"patrol","fingerprint":null,"data":{"findings":398,"queue":69,"workflow":"lantern-patrol"}}
+{"timestamp":"2026-12-20T23:06:54.301Z","level":"info","agent":"lantern","event":"skip","fingerprint":"0823b45b2f8b7694","data":{"message":"skip fp=0823b45b2f8b7694 (done)"}}
+{"timestamp":"2026-12-20T23:06:54.304Z","level":"info","agent":"lantern","event":"skip","fingerprint":"93c89a7efadc4c9f","data":{"message":"skip fp=93c89a7efadc4c9f (done)"}}
+{"timestamp":"2026-12-20T23:06:54.306Z","level":"info","agent":"lantern","event":"skip","fingerprint":"ef18f5fe8c74eeeb","data":{"message":"skip fp=ef18f5fe8c74eeeb (covered)"}}
+{"timestamp":"2026-12-20T23:06:54.309Z","level":"info","agent":"lantern","event":"skip","fingerprint":"31dee0b190264cbb","data":{"message":"skip fp=31dee0b190264cbb (covered)"}}
+{"timestamp":"2026-12-20T23:06:54.311Z","level":"info","agent":"lantern","event":"skip","fingerprint":"57f7e7471d5600b7","data":{"message":"skip fp=57f7e7471d5600b7 (done)"}}
+{"timestamp":"2026-12-20T23:06:54.313Z","level":"info","agent":"lantern","event":"skip","fingerprint":"56c17f78bd83b8a6","data":{"message":"skip fp=56c17f78bd83b8a6 (done)"}}
+{"timestamp":"2026-12-20T23:06:54.316Z","level":"info","agent":"lantern","event":"skip","fingerprint":"5a26ac62ba6918fe","data":{"message":"skip fp=5a26ac62ba6918fe (done)"}}
+{"timestamp":"2026-12-20T23:06:54.318Z","level":"info","agent":"lantern","event":"skip","fingerprint":"69a04cd9f3090c79","data":{"message":"skip fp=69a04cd9f3090c79 (covered)"}}
+{"timestamp":"2026-12-20T23:06:54.320Z","level":"info","agent":"lantern","event":"skip","fingerprint":"b08b01b19f7f6740","data":{"message":"skip fp=b08b01b19f7f6740 (covered)"}}
+{"timestamp":"2026-12-20T23:06:54.322Z","level":"info","agent":"lantern","event":"skip","fingerprint":"c9e6ba74afd79452","data":{"message":"skip fp=c9e6ba74afd79452 (covered)"}}
+{"timestamp":"2026-12-20T23:06:54.325Z","level":"info","agent":"lantern","event":"skip","fingerprint":"c5bbf2b443c2a683","data":{"message":"skip fp=c5bbf2b443c2a683 (done)"}}
+{"timestamp":"2026-12-20T23:06:54.327Z","level":"info","agent":"lantern","event":"skip","fingerprint":"b4dc27eb8fa8bd39","data":{"message":"skip fp=b4dc27eb8fa8bd39 (done)"}}
+{"timestamp":"2026-12-20T23:06:54.330Z","level":"info","agent":"lantern","event":"cap-reached","fingerprint":null,"data":{"tirionRuns":10,"maxRuns":10}}
+{"timestamp":"2026-12-20T23:06:54.336Z","level":"info","agent":"lantern","event":"skip","fingerprint":"71b41e90f2c0cbcf","data":{"message":"skip fp=71b41e90f2c0cbcf (done)"}}
+{"timestamp":"2026-12-20T23:06:54.342Z","level":"info","agent":"lantern","event":"skip","fingerprint":"32e9a6ec2d781e82","data":{"message":"skip fp=32e9a6ec2d781e82 (done)"}}
+{"timestamp":"2026-12-20T23:07:34.227Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":13,"active":false}}
+{"timestamp":"2026-12-20T23:12:34.228Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":13,"active":false}}
+{"timestamp":"2026-12-20T23:17:34.235Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":13,"active":false}}
+{"timestamp":"2026-12-20T23:22:34.335Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":13,"active":false}}
+{"timestamp":"2026-12-20T23:27:34.435Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":13,"active":false}}
+{"timestamp":"2026-12-20T23:32:34.531Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":13,"active":false}}
+{"timestamp":"2026-12-20T23:37:04.714Z","level":"info","agent":"lantern","event":"patrol","fingerprint":null,"data":{"findings":398,"queue":69,"workflow":"lantern-patrol"}}
+{"timestamp":"2026-12-20T23:37:04.719Z","level":"info","agent":"lantern","event":"skip","fingerprint":"0823b45b2f8b7694","data":{"message":"skip fp=0823b45b2f8b7694 (done)"}}
+{"timestamp":"2026-12-20T23:37:04.722Z","level":"info","agent":"lantern","event":"skip","fingerprint":"93c89a7efadc4c9f","data":{"message":"skip fp=93c89a7efadc4c9f (done)"}}
+{"timestamp":"2026-12-20T23:37:04.725Z","level":"info","agent":"lantern","event":"skip","fingerprint":"ef18f5fe8c74eeeb","data":{"message":"skip fp=ef18f5fe8c74eeeb (covered)"}}
+{"timestamp":"2026-12-20T23:37:04.728Z","level":"info","agent":"lantern","event":"skip","fingerprint":"31dee0b190264cbb","data":{"message":"skip fp=31dee0b190264cbb (covered)"}}
+{"timestamp":"2026-12-20T23:37:04.730Z","level":"info","agent":"lantern","event":"skip","fingerprint":"57f7e7471d5600b7","data":{"message":"skip fp=57f7e7471d5600b7 (done)"}}
+{"timestamp":"2026-12-20T23:37:04.733Z","level":"info","agent":"lantern","event":"skip","fingerprint":"56c17f78bd83b8a6","data":{"message":"skip fp=56c17f78bd83b8a6 (done)"}}
+{"timestamp":"2026-12-20T23:37:04.736Z","level":"info","agent":"lantern","event":"skip","fingerprint":"5a26ac62ba6918fe","data":{"message":"skip fp=5a26ac62ba6918fe (done)"}}
+{"timestamp":"2026-12-20T23:37:04.738Z","level":"info","agent":"lantern","event":"skip","fingerprint":"69a04cd9f3090c79","data":{"message":"skip fp=69a04cd9f3090c79 (covered)"}}
+{"timestamp":"2026-12-20T23:37:04.740Z","level":"info","agent":"lantern","event":"skip","fingerprint":"b08b01b19f7f6740","data":{"message":"skip fp=b08b01b19f7f6740 (covered)"}}
+{"timestamp":"2026-12-20T23:37:04.743Z","level":"info","agent":"lantern","event":"skip","fingerprint":"c9e6ba74afd79452","data":{"message":"skip fp=c9e6ba74afd79452 (covered)"}}
+{"timestamp":"2026-12-20T23:37:04.746Z","level":"info","agent":"lantern","event":"skip","fingerprint":"c5bbf2b443c2a683","data":{"message":"skip fp=c5bbf2b443c2a683 (done)"}}
+{"timestamp":"2026-12-20T23:37:04.750Z","level":"info","agent":"lantern","event":"skip","fingerprint":"b4dc27eb8fa8bd39","data":{"message":"skip fp=b4dc27eb8fa8bd39 (done)"}}
+{"timestamp":"2026-12-20T23:37:04.752Z","level":"info","agent":"lantern","event":"cap-reached","fingerprint":null,"data":{"tirionRuns":10,"maxRuns":10}}
+{"timestamp":"2026-12-20T23:37:04.754Z","level":"info","agent":"lantern","event":"skip","fingerprint":"71b41e90f2c0cbcf","data":{"message":"skip fp=71b41e90f2c0cbcf (done)"}}
+{"timestamp":"2026-12-20T23:37:04.760Z","level":"info","agent":"lantern","event":"skip","fingerprint":"32e9a6ec2d781e82","data":{"message":"skip fp=32e9a6ec2d781e82 (done)"}}
+{"timestamp":"2026-12-20T23:37:34.562Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":14,"active":false}}
+{"timestamp":"2026-12-20T23:42:34.662Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":14,"active":false}}
+{"timestamp":"2026-12-20T23:47:34.762Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":14,"active":false}}
+{"timestamp":"2026-12-20T23:52:34.862Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":14,"active":false}}
+{"timestamp":"2026-12-20T23:57:34.962Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":14,"active":false}}
+{"timestamp":"2026-12-21T00:02:35.000Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":14,"active":false}}
+{"timestamp":"2026-12-21T00:07:17.442Z","level":"info","agent":"lantern","event":"patrol","fingerprint":null,"data":{"findings":398,"queue":69,"workflow":"lantern-patrol"}}
+{"timestamp":"2026-12-21T00:07:17.445Z","level":"info","agent":"lantern","event":"skip","fingerprint":"0823b45b2f8b7694","data":{"message":"skip fp=0823b45b2f8b7694 (done)"}}
+{"timestamp":"2026-12-21T00:07:17.447Z","level":"info","agent":"lantern","event":"skip","fingerprint":"93c89a7efadc4c9f","data":{"message":"skip fp=93c89a7efadc4c9f (done)"}}
+{"timestamp":"2026-12-21T00:07:17.449Z","level":"info","agent":"lantern","event":"skip","fingerprint":"ef18f5fe8c74eeeb","data":{"message":"skip fp=ef18f5fe8c74eeeb (covered)"}}
+{"timestamp":"2026-12-21T00:07:17.451Z","level":"info","agent":"lantern","event":"skip","fingerprint":"31dee0b190264cbb","data":{"message":"skip fp=31dee0b190264cbb (covered)"}}
+{"timestamp":"2026-12-21T00:07:17.453Z","level":"info","agent":"lantern","event":"skip","fingerprint":"57f7e7471d5600b7","data":{"message":"skip fp=57f7e7471d5600b7 (done)"}}
+{"timestamp":"2026-12-21T00:07:17.455Z","level":"info","agent":"lantern","event":"skip","fingerprint":"56c17f78bd83b8a6","data":{"message":"skip fp=56c17f78bd83b8a6 (done)"}}
+{"timestamp":"2026-12-21T00:07:17.457Z","level":"info","agent":"lantern","event":"skip","fingerprint":"5a26ac62ba6918fe","data":{"message":"skip fp=5a26ac62ba6918fe (done)"}}
+{"timestamp":"2026-12-21T00:07:17.459Z","level":"info","agent":"lantern","event":"skip","fingerprint":"69a04cd9f3090c79","data":{"message":"skip fp=69a04cd9f3090c79 (covered)"}}
+{"timestamp":"2026-12-21T00:07:17.461Z","level":"info","agent":"lantern","event":"skip","fingerprint":"b08b01b19f7f6740","data":{"message":"skip fp=b08b01b19f7f6740 (covered)"}}
+{"timestamp":"2026-12-21T00:07:17.463Z","level":"info","agent":"lantern","event":"skip","fingerprint":"c9e6ba74afd79452","data":{"message":"skip fp=c9e6ba74afd79452 (covered)"}}
+{"timestamp":"2026-12-21T00:07:17.465Z","level":"info","agent":"lantern","event":"skip","fingerprint":"c5bbf2b443c2a683","data":{"message":"skip fp=c5bbf2b443c2a683 (done)"}}
+{"timestamp":"2026-12-21T00:07:17.467Z","level":"info","agent":"lantern","event":"skip","fingerprint":"b4dc27eb8fa8bd39","data":{"message":"skip fp=b4dc27eb8fa8bd39 (done)"}}
+{"timestamp":"2026-12-21T00:07:17.470Z","level":"info","agent":"lantern","event":"cap-reached","fingerprint":null,"data":{"tirionRuns":10,"maxRuns":10}}
+{"timestamp":"2026-12-21T00:07:17.472Z","level":"info","agent":"lantern","event":"skip","fingerprint":"71b41e90f2c0cbcf","data":{"message":"skip fp=71b41e90f2c0cbcf (done)"}}
+{"timestamp":"2026-12-21T00:07:17.479Z","level":"info","agent":"lantern","event":"skip","fingerprint":"32e9a6ec2d781e82","data":{"message":"skip fp=32e9a6ec2d781e82 (done)"}}
+{"timestamp":"2026-12-21T00:07:35.001Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":15,"active":false}}
+{"timestamp":"2026-12-21T00:12:35.101Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":15,"active":false}}
+{"timestamp":"2026-12-21T00:17:35.203Z","level":"info","agent":"lantern","event":"heartbeat","fingerprint":null,"data":{"tirionRuns":10,"patrols":15,"active":false}}
+{"timestamp":"2026-12-21T00:20:58.297Z","level":"info","agent":"lantern","event":"patrol","fingerprint":null,"data":{"findings":398,"queue":69,"workflow":"lantern-patrol"}}
+{"timestamp":"2026-12-21T00:20:58.299Z","level":"info","agent":"lantern","event":"skip","fingerprint":"0823b45b2f8b7694","data":{"message":"skip fp=0823b45b2f8b7694 (done)"}}
+{"timestamp":"2026-12-21T00:20:58.303Z","level":"info","agent":"lantern","event":"skip","fingerprint":"93c89a7efadc4c9f","data":{"message":"skip fp=93c89a7efadc4c9f (done)"}}
+{"timestamp":"2026-12-21T00:20:58.306Z","level":"info","agent":"lantern","event":"skip","fingerprint":"ef18f5fe8c74eeeb","data":{"message":"skip fp=ef18f5fe8c74eeeb (covered)"}}
+{"timestamp":"2026-12-21T00:20:58.308Z","level":"info","agent":"lantern","event":"skip","fingerprint":"31dee0b190264cbb","data":{"message":"skip fp=31dee0b190264cbb (covered)"}}
+{"timestamp":"2026-12-21T00:20:58.310Z","level":"info","agent":"lantern","event":"skip","fingerprint":"57f7e7471d5600b7","data":{"message":"skip fp=57f7e7471d5600b7 (done)"}}
+{"timestamp":"2026-12-21T00:20:58.312Z","level":"info","agent":"lantern","event":"skip","fingerprint":"56c17f78bd83b8a6","data":{"message":"skip fp=56c17f78bd83b8a6 (done)"}}
+{"timestamp":"2026-12-21T00:20:58.314Z","level":"info","agent":"lantern","event":"skip","fingerprint":"5a26ac62ba6918fe","data":{"message":"skip fp=5a26ac62ba6918fe (done)"}}
+{"timestamp":"2026-12-21T00:20:58.317Z","level":"info","agent":"lantern","event":"skip","fingerprint":"69a04cd9f3090c79","data":{"message":"skip fp=69a04cd9f3090c79 (covered)"}}
+{"timestamp":"2026-12-21T00:20:58.320Z","level":"info","agent":"lantern","event":"skip","fingerprint":"b08b01b19f7f6740","data":{"message":"skip fp=b08b01b19f7f6740 (covered)"}}
+{"timestamp":"2026-12-21T00:20:58.323Z","level":"info","agent":"lantern","event":"skip","fingerprint":"c9e6ba74afd79452","data":{"message":"skip fp=c9e6ba74afd79452 (covered)"}}
+{"timestamp":"2026-12-21T00:20:58.326Z","level":"info","agent":"lantern","event":"skip","fingerprint":"c5bbf2b443c2a683","data":{"message":"skip fp=c5bbf2b443c2a683 (done)"}}
+{"timestamp":"2026-12-21T00:20:58.331Z","level":"info","agent":"lantern","event":"skip","fingerprint":"b4dc27eb8fa8bd39","data":{"message":"skip fp=b4dc27eb8fa8bd39 (done)"}}
+{"timestamp":"2026-12-21T00:20:58.335Z","level":"info","agent":"lantern","event":"cap-reached","fingerprint":null,"data":{"tirionRuns":10,"maxRuns":10}}
+{"timestamp":"2026-12-21T00:20:58.339Z","level":"info","agent":"lantern","event":"skip","fingerprint":"71b41e90f2c0cbcf","data":{"message":"skip fp=71b41e90f2c0cbcf (done)"}}
+{"timestamp":"2026-12-21T00:20:58.346Z","level":"info","agent":"lantern","event":"skip","fingerprint":"32e9a6ec2d781e82","data":{"message":"skip fp=32e9a6ec2d781e82 (done)"}}
+{"timestamp":"2026-12-21T00:21:09.045Z","level":"info","agent":"lantern","event":"shift-stop","fingerprint":null,"data":{"shiftId":"2026-12-20-night","tirionRuns":10}}

@@ -1,5 +1,8 @@
 # 🏮 Lantern
 
+[![Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=yadnyeshkolte_lantern&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=yadnyeshkolte_lantern)
+[![ci](https://github.com/yadnyeshkolte/lantern/actions/workflows/ci.yml/badge.svg)](https://github.com/yadnyeshkolte/lantern/actions/workflows/ci.yml)
+
 **A night guard for your codebase.** Lantern is a small crew of AI agents that takes the
 security night shift on your repo. It scans while you sleep, has
 [Tirion](https://www.tirioncode.com) fix the safe problems, opens a pull request only when
@@ -8,6 +11,27 @@ SonarQube says the fix is clean, and leaves you an honest handover report in the
 Built with **Tirion**, running on **[Omega](https://github.com/future-agi/omega)**, checked by
 **SonarQube Cloud**.
 
+![The crew: Scout, Triage, Fixer, Gatekeeper, pull request, Night Clerk](docs/images/crew.png)
+
+## One real night, in numbers
+
+On 20 December, Lantern ran a 7-hour shift against a fork of OWASP NodeGoat, with no one at the keyboard.
+The full run log is in the repo: [`docs/evidence/2026-12-20-night.jsonl`](docs/evidence/2026-12-20-night.jsonl).
+
+| | |
+|---|---|
+| Shift | 22:50 → 05:51 IST, 7h 0m |
+| Patrols on Omega | 16 (each one rescans: 398 findings, 69 safe to auto-fix) |
+| Heartbeats in the log | 83 |
+| Tirion runs | 10, the cap for one shift |
+| Pull requests | 7, each passed the SonarQube gate: [NodeGoat #5 – #11](https://github.com/yadnyeshkolte/NodeGoat/pulls) |
+| Pulled the plug | `kill -9` at 22:52 in the middle of a fix; the restart resumed it at the same step and it became PR #6 |
+| Failed fixes | 3, named in the report with the reason; all 3 were retried the next day (PRs #12 – #14) |
+| Merged | Nothing. Every change waits for a human. |
+
+All 10 Tirion runs happened in the first 15 minutes. At 23:05 the shift hit its cap, and for the
+rest of the night it kept patrolling and logging without starting new fixes. The morning report says so.
+
 ## What the crew does
 
 | Agent | Job |
@@ -15,7 +39,7 @@ Built with **Tirion**, running on **[Omega](https://github.com/future-agi/omega)
 | **Scout** | Scans the target repo: SonarQube Cloud vulnerabilities and security hotspots, `osv-scanner` (vulnerable and **malicious** packages), `gitleaks` (committed secrets) |
 | **Triage** | Removes duplicates and ranks findings, then decides: safe to auto-fix, needs a human, or skip |
 | **Fixer** | Hands each safe finding to **Tirion** (`tirion --prompt`) on its own `lantern/*` branch |
-| **Gatekeeper** | Runs tests and waits for the **SonarQube quality gate**. Green: opens a PR. Red: sends the issues back to Tirion (2 retries), then gives up and says why. **Never merges.** |
+| **Gatekeeper** | Runs checks and waits for the **SonarQube quality gate**. Green: marks the PR ready. Red: sends the issues back to Tirion (2 retries), then gives up and says why. **Never merges.** |
 | **Night Clerk** | Writes the morning report: what was fixed, what needs you, and what went wrong |
 
 ## How the three tools work together
@@ -29,11 +53,35 @@ Built with **Tirion**, running on **[Omega](https://github.com/future-agi/omega)
   until the SonarQube quality gate on that PR passes. When the gate fails, its issues go back to
   Tirion for another try, up to 2 rounds. Lantern never merges anything.
 
+Every fix ends up as a small pull request like this one: Tirion's three-line type check against a NoSQL
+injection in NodeGoat.
+
+![PR #6: a typeof check added to getUserByUserName](docs/images/pr-diff.png)
+
+![Lantern's pull requests on the NodeGoat fork, each with a passing check](docs/images/fork-prs.png)
+
+## Lantern was written by Tirion
+
+Every file in [`src/`](src/) was written by Tirion (headless, `gpt-6-luna` through the Codex
+profile), one task at a time. Each task is a plain-text brief in [`docs/tirion/`](docs/tirion/),
+and [`docs/TIRION_TASKS.md`](docs/TIRION_TASKS.md) lists them all, from T1 (the crash-safe ledger)
+through T11 (retrying failed fixes). The human part was writing the briefs, reviewing the diffs and
+committing. Tirion also fixed Lantern's own bugs as they showed up, including the dishonest first
+morning report described below.
+
+![Tirion finishing task T8, the shift loop: 43 tool calls, all 25 tests pass](docs/images/tirion-at-work.png)
+
+Lantern's own code is analysed by SonarQube Cloud on every push to `main`, and the quality gate
+is green ([dashboard](https://sonarcloud.io/summary/new_code?id=yadnyeshkolte_lantern)). CI runs
+the 41 tests on every push to `main` and on every pull request.
+
 ## Pull the plug
 
 Each finding's workflow is checkpointed after every step. Kill Lantern at 3 AM with `kill -9` and
 start it again with the same `--shift-id`: finished findings are skipped, and the one that was cut
 off resumes at the step where it stopped.
+
+From the real night shift:
 
 ```
 22:52:24  ⚡ kill -9 (the whole shift, Tirion included)
@@ -44,32 +92,59 @@ off resumes at the step where it stopped.
 22:53:49  gate fp=56c17f78 → opened https://github.com/yadnyeshkolte/NodeGoat/pull/6
 ```
 
-Try it yourself with `npm run demo:plug`: it starts a short shift, kills it while Tirion is
-mid-fix, restarts it and prints `PASS` when nothing finished was redone.
+Try it yourself with `npm run demo:plug`. It starts a short shift, kills it while Tirion is
+mid-fix, restarts it, and prints `PASS` when nothing finished was redone:
+
+![npm run demo:plug: kill -9 mid-fix, resume at step=fix, PR #14, PASS](docs/images/pull-the-plug.png)
 
 ## The morning report
 
 The Night Clerk leaves a handover as a GitHub issue, a one-page HTML dashboard
-(`reports/<date>.html`) and a Discord message with a short voice note. It always says what went wrong.
-This is the handover from a real 7-hour night shift against a NodeGoat fork:
+(`reports/<date>.html`) and a Discord message with a short voice note. The first five lines are
+the whole story; the rest is detail. It always says what went wrong.
+
+![Morning report dashboard for the 2026-12-20 night shift](docs/images/morning-report.png)
+
+![The same report on Discord, with a 49-second voice note and a link to the GitHub issue](docs/images/discord.png)
+
+The handover from the real night ([issue #4](https://github.com/yadnyeshkolte/lantern/issues/4)):
 
 ```
 🏮 Good morning. 7h 0m on patrol, 398 findings on patrol (69 auto-fixable), 10 Tirion runs.
 ✅ 7 fixes ready for review; each passed the SonarQube gate.
-Still waiting for review from earlier shifts: #1, #2
 ❌ What went wrong: Lantern was stopped at 22:52 IST and restarted at 22:52; it picked up NoSQL
    Injection via unsanitized user input at step fix without redoing finished work. Hit the cap of
    10 Tirion runs at 23:05; 6 auto-fix findings wait for the next shift. 3 Tirion fixes failed:
    ajv, body-parser, brace-expansion.
+👉 Nothing new needs you tonight; 220 older items from earlier shifts still do.
+⚠️ Most urgent: 5 leaked secrets (rotate them), 1 malicious package (remove it).
 ```
 
-The first version of that report said "No failures tonight", because a failed fix goes back into
-the queue. It was corrected the same morning ([issue #4](https://github.com/yadnyeshkolte/lantern/issues/4)),
-and failures are now read from the shift's run log.
+### When the report was wrong
 
-<img src="docs/images/morning-report.png" alt="Lantern morning report dashboard" width="560">
+The first version of that report said "No failures tonight", because a failed fix goes back into
+the queue. It also counted two older PRs as tonight's work. The issue was corrected the same morning
+with a comment saying exactly what was wrong. Tirion then changed the Night Clerk to read failures
+from the shift's run log, with the real reason for each.
+
+![The correction comment on issue #4](docs/images/report-correction.png)
+
+## Known limits
+
+- **One shift makes at most 10 Tirion runs** (`MAX_TIRION_RUNS_PER_SHIFT`). Findings past the cap wait for
+  the next shift, and the report says how many are waiting.
+- **Fixes are syntax-checked (`node --check`) and gated by SonarQube**, but the target's own test
+  suite is not run. A human reviews every PR.
+- **A network error while polling the gate is not logged yet.** In one demo run the gate step
+  failed with `fetch failed` and its PR stayed a draft, though its SonarQube check had passed. This
+  is next in [`docs/TIRION_TASKS.md`](docs/TIRION_TASKS.md).
+- **Report files are named by date**, so a second shift on the same day replaces the first one's
+  `reports/<date>.*` (the GitHub issue is kept). Also in the task list.
+- Secrets and malicious packages are never auto-fixed: rotating a key or removing a package is
+  left to a human.
 
 Design: [`docs/DESIGN.md`](docs/DESIGN.md). Operating it: [`docs/RUNBOOK.md`](docs/RUNBOOK.md).
+Decisions and why: [`docs/DECISIONS.md`](docs/DECISIONS.md).
 
 ## Run it
 
