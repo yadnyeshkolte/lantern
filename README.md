@@ -16,7 +16,7 @@ Built with **Tirion**, running on **[Omega](https://github.com/future-agi/omega)
 ## One real night, in numbers
 
 On 20 December, Lantern ran a 7-hour shift against a fork of OWASP NodeGoat, with no one at the keyboard.
-The full run log is in the repo: [`docs/evidence/2026-12-20-night.jsonl`](docs/evidence/2026-12-20-night.jsonl).
+The full run log is in the repo: [`runs/2026-12-20-night.jsonl`](runs/2026-12-20-night.jsonl).
 
 | | |
 |---|---|
@@ -177,4 +177,4 @@ Apache-2.0
 
 ---
 
-Built with help from Claude.
+Built with help from Claude (Claude Code: reviews, docs and the demo video).

@@ -21,7 +21,7 @@ Design: `docs/DESIGN.md`.
 2. **No AI attribution in git or GitHub.** No `Co-Authored-By` trailers, no
    "Generated with …" lines in commits, PRs or issues. The author is always
    `Yadnyesh Kolte <yadnyeshkolte@gmail.com>`. The only exception is the owner-approved
-   last line of README.md ("Built with help from Claude."). Keep it as is; add no other credit lines.
+   last line of README.md ("Built with help from Claude (Claude Code: reviews, docs and the demo video)."). Keep it as is; add no other credit lines.
    The README describes Lantern as a normal project: no hackathon mentions there. Check before every push:
    `git log --format='%an %ae%n%B' | grep -iE 'co-authored|claude|anthropic|generated with'`
    must print nothing.

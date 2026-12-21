@@ -7,5 +7,6 @@ state/
 coverage/
 .claude/settings.local.json
 .DS_Store
-runs/
+runs/*
+!runs/2026-12-20-night.jsonl
 reports/

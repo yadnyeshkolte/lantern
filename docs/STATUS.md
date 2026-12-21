@@ -7,7 +7,7 @@ _Last updated: 2026-12-21 (Mon) IST, after the demo video was cut to the owner's
 ## Done
 
 - ✅ Demo video: `~/Videos/lantern/lantern-final-v1.mp4` (2:48.5, 1080p, owner's voiceover). Remotion project in `~/lantern-video`; cut notes in `~/Videos/lantern/analysis/lantern-final-v1/notes.md`. Next: owner uploads it and links it in the submission.
-- ✅ README: screenshots (crew, PR diff, fork PRs, Tirion at work, pull-the-plug, report, Discord, correction), the real night in numbers, known limits. The 2026-12-20 night run log is committed as `docs/evidence/2026-12-20-night.jsonl` (`runs/` is gitignored). Next: Tirion tasks for the silent gate failure and date-named report files (backlog in docs/TIRION_TASKS.md).
+- ✅ README: screenshots (crew, PR diff, fork PRs, Tirion at work, pull-the-plug, report, Discord, correction), the real night in numbers, known limits. The 2026-12-20 night run log is committed as `runs/2026-12-20-night.jsonl` (other files in `runs/` stay gitignored). Next: Tirion tasks for the silent gate failure and date-named report files (backlog in docs/TIRION_TASKS.md).
 
 - ✅ T11: failed fix checkpoints/ledger outcomes are archived and retried within the two-attempt limit; Tirion run counts exclude resumes past fix; demo-plug accepts resume-at-fix. `timeout 300 npm test` passes (41 tests).
 - ✅ T10h: reports surface older open needs-human findings separately, with grouped Markdown summaries, collapsed HTML details, honest handover/stats, and urgent counts. `timeout 300 npm test` checked.
