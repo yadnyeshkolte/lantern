@@ -1,12 +1,14 @@
-import { escapeHtml, firstLine, formatTime, getDecision, getGate, getLine, getStatus, isFailed, titleOf } from './shared.js';
+import { escapeHtml, firstLine, formatTime, getDecision, getGate, getLine, getStatus, titleOf } from './shared.js';
 
 export function buildSections({ shiftId, startedAt, endedAt, reportDate, entries, events, patrolLines, targetTestCommand = '', tirionRuns }) {
   const byFp = new Map(entries.map((entry) => [entry.fingerprint, entry]));
   const gateEvents = events.filter((event) => ['fix', 'gate', 'scanner-error'].includes(event.event));
   const lines = patrolLines ?? gateEvents.map((event) => templateEvent(event, byFp));
-  const fixed = entries.filter((entry) => ['opened', 'pr-opened'].includes(getGate(entry)?.status));
+  const shiftGateFingerprints = new Set(events.filter((event) => event.event === 'gate' && event.data?.number && ['opened', 'pr-opened'].includes(event.data?.status)).map((event) => event.fingerprint));
+  const fixed = entries.filter((entry) => shiftGateFingerprints.has(entry.fingerprint));
+  const earlierWaiting = entries.filter((entry) => ['opened', 'pr-opened'].includes(getGate(entry)?.status) && !shiftGateFingerprints.has(entry.fingerprint));
+  const failed = failedFromEvents(events, byFp);
   const needs = entries.filter((entry) => getDecision(entry)?.decision === 'needs-human');
-  const failed = entries.filter(isFailed);
   const skipped = entries.filter((entry) => getDecision(entry)?.decision === 'skip');
   const queued = entries.filter((entry) => getDecision(entry)?.decision === 'auto-fix' && !entry.steps?.fix?.result);
   const groups = groupNeeds(needs);
@@ -19,9 +21,11 @@ export function buildSections({ shiftId, startedAt, endedAt, reportDate, entries
   const urgent = [secretCount ? `${secretCount} leaked secret${secretCount === 1 ? '' : 's'} (rotate ${secretCount === 1 ? 'it' : 'them'})` : '', maliciousCount ? `${maliciousCount} malicious package${maliciousCount === 1 ? '' : 's'} (remove ${maliciousCount === 1 ? 'it' : 'them'})` : ''].filter(Boolean).join(', ');
   const patrol = lines.length ? lines.join('\n') : 'No patrol events recorded.';
   const covered = entries.filter((entry) => entry.status === 'covered');
-  const wentWrong = buildWhatWentWrong(events, entries, targetTestCommand, queued.length);
+  const wentWrong = buildWhatWentWrong(events, entries, targetTestCommand, queued.length, failed);
   const problems = wentWrong.filter((line) => !line.startsWith('Target test command') && !line.startsWith('Fixes were syntax'));
-  const handover = [`🏮 Good morning. ${hours} on patrol, ${entries.length} findings checked, ${runs} Tirion runs.`, fixed.length ? `✅ ${fixed.length} fix${fixed.length === 1 ? '' : 'es'} ready for review; each passed the SonarQube gate.` : '', needs.length ? `👉 ${needs.length} item${needs.length === 1 ? '' : 's'} need${needs.length === 1 ? 's' : ''} a human; the full list is below.` : '', urgent ? `⚠️ Most urgent: ${urgent}.` : '', problems.length ? `❌ What went wrong: ${problems.join(' ')}` : ''].filter(Boolean).slice(0, 5);
+  const lastPatrol = [...events].reverse().find((event) => event.event === 'patrol');
+  const patrolSummary = lastPatrol ? `${lastPatrol.data?.findings ?? 0} findings on patrol (${lastPatrol.data?.queue ?? 0} auto-fixable)` : `${entries.length} findings checked`;
+  const handover = [`🏮 Good morning. ${hours} on patrol, ${patrolSummary}, ${runs} Tirion runs.`, fixed.length ? `✅ ${fixed.length} fix${fixed.length === 1 ? '' : 'es'} ready for review; each passed the SonarQube gate.` : '', earlierWaiting.length ? `Still waiting for review from earlier shifts: ${earlierWaiting.map((entry) => `#${getGate(entry)?.number ?? 'unknown'}`).join(', ')}` : '', problems.length ? `❌ What went wrong: ${problems.join(' ')}` : '', needs.length ? `👉 ${needs.length} item${needs.length === 1 ? '' : 's'} need${needs.length === 1 ? 's' : ''} a human; the full list is below.` : '', urgent ? `⚠️ Most urgent: ${urgent}.` : ''].filter(Boolean).slice(0, 5);
   const header = handover.join('\n');
   const fixedText = fixed.length ? fixed.map((entry) => {
     const gate = getGate(entry);
@@ -29,9 +33,9 @@ export function buildSections({ shiftId, startedAt, endedAt, reportDate, entries
     return `- ${titleOf(entry)} — ${entry.file ?? 'unknown'}:${getLine(entry)} — ${gate.url ?? `PR #${gate.number ?? 'unknown'}`} — SonarQube gate: passed${also.length ? `\n  also covers ${also.length} finding${also.length === 1 ? '' : 's'}: ${also.map((item) => `${titleOf(item)} (${item.file ?? 'unknown'}:${getLine(item)})`).join(', ')}` : ''}`;
   }).join('\n') : 'No fixes passed the SonarQube gate tonight.';
   const needsText = formatNeeds(groups, reportDate);
-  const failedText = failed.length ? failed.map((entry) => `- ${titleOf(entry)} — ${failureReason(entry)}`).join('\n') : 'No failures tonight.';
-  const stats = `Patrolled ${duration} · ${entries.length} findings · ${fixed.length} fixed · ${needs.length} for you · ${failed.length} failed · ${skipped.length} skipped · ${queued.length} queued for the next shift · ${covered.length} covered`;
-  return { shiftId, header, handover, summary, patrol, fixedText, needsText, failedText, stats, fixed, covered, needs, failed, skipped, queued, groups, lines, wentWrong, hours, tirionRuns: runs };
+  const failedText = failed.length ? failed.map((entry) => `- ${titleOf(entry)} — ${entry.failureReason}${entry.willRetry ? ' — will be retried next shift' : ''}`).join('\n') : 'No failures tonight.';
+  const stats = `Patrolled ${duration} · ${patrolSummary} · ${fixed.length} fixed · ${needs.length} for you · ${failed.length} failed · ${skipped.length} skipped · ${queued.length} queued for the next shift · ${covered.length} covered`;
+  return { shiftId, header, handover, summary, patrol, fixedText, needsText, failedText, stats, fixed, earlierWaiting, covered, needs, failed, skipped, queued, groups, lines, wentWrong, hours, tirionRuns: runs };
 }
 
 export function renderMarkdown(section) {
@@ -45,10 +49,34 @@ export function renderHtml(section, voiceFilename = null) {
   const fullGroup = (items, body) => `<ul>${entries(items.slice(0, 5), body)}</ul>${items.length > 5 ? `<details><summary>Show ${items.length - 5} more</summary><ul>${entries(items.slice(5), body)}</ul></details>` : ''}`;
   const needsGroups = Object.entries(section.groups).map(([name, items]) => items.length ? `<h3>${escapeHtml(name)}</h3>${fullGroup(items, needLine)}` : '').join('') || '<p>Nothing needs a human tonight.</p>';
   const fixedHtml = section.fixed.length ? `<ul>${entries(section.fixed, (item) => `${titleOf(item)} — ${item.file ?? 'unknown'}:${getLine(item)} — ${getGate(item).url ?? `PR #${getGate(item).number ?? 'unknown'}`} — SonarQube gate: passed`)}</ul>` : `<p>${escapeHtml(section.fixedText)}</p>`;
-  const failedHtml = section.failed.length ? `<ul>${entries(section.failed, (item) => `${titleOf(item)} — ${failureReason(item)}`)}</ul>` : `<p>No failures tonight.</p>`;
+  const failedHtml = section.failed.length ? `<ul>${entries(section.failed, (item) => `${titleOf(item)} — ${item.failureReason}${item.willRetry ? ' — will be retried next shift' : ''}`)}</ul>` : `<p>No failures tonight.</p>`;
   const tiles = [['Fixed', section.fixed.length], ['Needs you', section.needs.length], ['Failed', section.failed.length], ['Tirion runs', section.tirionRuns], ['Hours on patrol', section.hours]].map(([label, value]) => `<div><b>${escapeHtml(value)}</b><span>${label}</span></div>`).join('');
   const audio = voiceFilename ? `<audio controls src="${escapeHtml(voiceFilename)}"></audio>` : '';
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Lantern shift report ${escapeHtml(section.shiftId)}</title><style>*{box-sizing:border-box}body{margin:0;background:#10151d;color:#e8edf5;font:16px/1.6 system-ui,sans-serif}main{max-width:900px;margin:auto;padding:1rem}h1,h2{color:#f6bb53}h3{color:#9fc9ff}section,header{background:#19222e;border:1px solid #293747;border-radius:12px;padding:1rem;margin:1rem 0}.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:.6rem}.tiles div{background:#19222e;padding:.8rem;border-radius:10px}.tiles b,.tiles span{display:block}a{color:#9fc9ff}summary{cursor:pointer}</style><main><h1>Lantern shift report ${escapeHtml(section.shiftId)}</h1><div class="tiles">${tiles}</div><section><h2>Handover</h2>${section.handover.map((line) => `<p>${linkText(line)}</p>`).join('')}${audio}</section><section><h2>🩹 What went wrong</h2><ul>${section.wentWrong.map((line) => `<li>${linkText(line)}</li>`).join('')}</ul></section><section><h2>✅ Fixed</h2>${fixedHtml}</section><section><h2>⚠️ Needs you</h2>${needsGroups}</section><section><h2>❌ Failed</h2>${failedHtml}</section><section><details><summary>Patrol log</summary><ul>${section.lines.map((line) => `<li>${linkText(line)}</li>`).join('')}</ul></details></section></main></html>`;
+}
+
+function failedFromEvents(events, byFp) {
+  const latest = new Map();
+  for (const event of events) {
+    if (!event.fingerprint || !['fix', 'gate'].includes(event.event)) continue;
+    const status = event.data?.status;
+    if (status === 'failed' || status === 'gate-failed') latest.set(event.fingerprint, event);
+    else if (['fixed', 'no-change', 'opened', 'pr-opened'].includes(status)) latest.delete(event.fingerprint);
+  }
+  return [...latest].map(([fingerprint, event]) => {
+    const entry = byFp.get(fingerprint) ?? {};
+    const code = Number(event.data?.exitCode);
+    const stderr = String(event.data?.stderr ?? '');
+    const denied = /^permission: shell, (.+?), denied\b.*$/m.exec(stderr);
+    const cancelled = /^tirion: cancelled after (.+?)(?:,|$)/m.exec(stderr);
+    const error = /^error: (.+)$/m.exec(stderr);
+    const reason = denied ? `Tirion's headless permission mode blocked \`${denied[1]}\``
+      : cancelled ? `Tirion was stopped after ${cancelled[1]} (time limit)`
+        : code === 143 ? 'Tirion was stopped (time limit)'
+          : error ? error[1].trim()
+            : `Tirion exited with code ${event.data?.exitCode ?? '?'}`;
+    return { ...entry, fingerprint, failureReason: reason, willRetry: getDecision(entry)?.decision === 'auto-fix' && !['gave-up', 'failed'].includes(getStatus(entry)) };
+  });
 }
 
 export function templateEvent(event, byFp) {
@@ -79,7 +107,7 @@ function formatNeeds(groups, reportDate) {
     return `### ${name}\n${shown.map((line) => `- ${line}`).join('\n')}`;
   }).filter(Boolean).join('\n\n') || 'Nothing needs a human tonight.';
 }
-function buildWhatWentWrong(events, entries, command, queuedCount) {
+function buildWhatWentWrong(events, entries, command, queuedCount, failed) {
   const lines = [];
   const byFp = new Map(entries.map((entry) => [entry.fingerprint, entry]));
   const coveredGroups = new Map();
@@ -104,7 +132,7 @@ function buildWhatWentWrong(events, entries, command, queuedCount) {
     } else if (event.event === 'gate' && ['failed', 'gate-failed'].includes(event.data?.status)) lines.push(`Gate failed; sent ${titleOf(byFp.get(event.fingerprint) ?? {})} back to Tirion.`);
     lastEvent = event;
   }
-  for (const entry of entries.filter(isFailed)) lines.push(`${titleOf(entry)}: ${firstLine(entry.lastFixError ?? getGate(entry)?.reason) || getStatus(entry)}.`);
+  if (failed.length) lines.push(`${failed.length} Tirion fix${failed.length === 1 ? '' : 'es'} failed: ${failed.map((entry) => entry.package ?? titleOf(entry)).join(', ')}.`);
   lines.push(command ? `Target test command ran: ${command}.` : "Fixes were syntax-checked (node --check) and checked by SonarQube; the target's own test suite was not run.");
   if (!lines.some((line) => !line.startsWith('Target test command') && !line.startsWith('Fixes were syntax'))) lines.unshift('Nothing else went wrong tonight.');
   return lines;

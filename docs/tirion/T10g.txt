@@ -1,0 +1,17 @@
+Read AGENTS.md first. Two follow-ups from the real night shift 2026-12-20-night.
+
+1. Real bug: the body-parser fix (391ab2a5) was killed after exactly 2m 00s (exit 143). Omega's
+   CommandSubagentRunner stops a subagent after DEFAULT_SUBAGENT_TIMEOUT_MS = 120_000 unless it gets
+   a timeoutMs (node_modules/@future-agi/omega-core/dist/subagents.js: input.timeoutMs ??
+   profile.timeoutMs ?? defaultTimeoutMs). src/agents/fixer.js passes `--timeout 900` to Tirion but no
+   timeoutMs to Omega, and config.TIRION_TIMEOUT_SECONDS (900) is not used there. Use
+   config.TIRION_TIMEOUT_SECONDS for both: Tirion's --timeout, and timeoutMs (seconds * 1000 plus a
+   30 s grace) on the CommandSubagentRunner run. Add a test that the run gets that timeoutMs.
+2. src/report/format.js failure reasons now show a tool trace ("tool: grep, ..."). Read the reason from
+   the stderr instead, in this order: a line "permission: shell, <cmd>, denied ..." → "Tirion's headless
+   permission mode blocked `<cmd>`"; a line "tirion: cancelled after <time>" → "Tirion was stopped after
+   <time> (time limit)"; exit 143 → "Tirion was stopped (time limit)"; else the first "error:" line; else
+   "Tirion exited with code N". Also "1 Tirion fix failed" in the singular. Add tests from the real
+   stderr shapes (copy short lines from runs/2026-12-20-night.jsonl fix events).
+
+Do not run `npm run shift` and do not publish anything. Finish with `timeout 300 npm test`.

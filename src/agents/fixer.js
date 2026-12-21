@@ -3,11 +3,12 @@ import { promisify } from 'node:util';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CommandSubagentRunner, createShellSubagentProfile, LocalSandbox } from '@future-agi/omega-core';
+import { config } from '../config.js';
 import { isStepDone, list, markStep, upsertFinding } from '../ledger.js';
 
 const execFileAsync = promisify(execFile);
 
-export async function fixFinding(finding, { repoDir, baseBranch, command = 'tirion', log = async () => {}, worktreeRoot = fileURLToPath(new URL('../../state/worktrees/', import.meta.url)) } = {}) {
+export async function fixFinding(finding, { repoDir, baseBranch, command = 'tirion', log = async () => {}, worktreeRoot = fileURLToPath(new URL('../../state/worktrees/', import.meta.url)), runner = new CommandSubagentRunner() } = {}) {
   const fp = finding.fingerprint;
   if (!fp) throw new Error('Finding must have a fingerprint');
   if (await isStepDone(fp, 'fix')) return { status: 'skipped', fingerprint: fp };
@@ -37,9 +38,9 @@ export async function fixFinding(finding, { repoDir, baseBranch, command = 'tiri
   const task = `Fix this security finding with the smallest safe change. Do not run the project's test suite or install dependencies; the Gatekeeper and SonarQube verify the change. Check changed JavaScript files with node --check <file>. Keep the fix to the named file unless it truly needs an import elsewhere; do not format or make unrelated edits.\nFinding: ${finding.title ?? finding.ruleId}\nFile: ${finding.file ?? 'unknown'}\nLine: ${finding.line ?? finding.normalizedLine ?? 'unknown'}\nRule: ${finding.ruleId ?? 'unknown'}${sonarIssues}`;
   const profile = createShellSubagentProfile({
     command,
-    args: ['--prompt', task, '--cd', worktree, '--format', 'result-json', '--timeout', '900', '--prompt-permission-mode', 'fail-on-ask', '--build-provider-profile', 'openai_codex', '--build-base-model', 'gpt-6-luna'],
+    args: ['--prompt', task, '--cd', worktree, '--format', 'result-json', '--timeout', String(config.TIRION_TIMEOUT_SECONDS), '--prompt-permission-mode', 'fail-on-ask', '--build-provider-profile', 'openai_codex', '--build-base-model', 'gpt-6-luna'],
   });
-  const result = await new CommandSubagentRunner().run({ profile, task, sandbox: new LocalSandbox({ root: worktree }), cwd: worktree });
+  const result = await runner.run({ profile, task, sandbox: new LocalSandbox({ root: worktree }), cwd: worktree, timeoutMs: config.TIRION_TIMEOUT_SECONDS * 1000 + 30_000 });
   let outcome;
   if (result.exitCode === 75) outcome = { status: 'retry-later', exitCode: 75 };
   else if (result.exitCode !== 0) outcome = { status: 'failed', exitCode: result.exitCode, stderr: tail(result.stderr) };

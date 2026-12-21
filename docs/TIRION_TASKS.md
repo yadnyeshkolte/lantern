@@ -682,6 +682,54 @@ Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start eac
 > `findings = result.findings ?? []; queue = result.queue ?? [];`. A real shift is running: do not run
 > `npm run shift` or touch state/, runs/ or reports/. Finish with `timeout 300 npm test`.
 
+## [x] T10f: honest failures and counts in the real night report
+
+> Read AGENTS.md first. The real night report (reports/2026-12-21.md, shift 2026-12-20-night) is wrong in
+> three ways. Fix src/report/ so it is honest, add tests, and keep everything else as it is.
+> 
+> 1. "## ❌ Failed" says "No failures tonight", but three Tirion fixes failed: the run log
+>    runs/2026-12-20-night.jsonl has `fix` events with data.status 'failed' for 9f1de707 (ajv, exit 1),
+>    391ab2a5 (body-parser, exit 143) and 56208bdf (brace-expansion, exit 1). The shift puts a failed
+>    finding back in the queue (ledger keeps fixAttempts and lastFixError), so `isFailed(entry)` misses it.
+>    Build the failed list from this shift's `fix`/`gate` events with a failed status (one line per
+>    fingerprint, last event wins unless a later event fixed it): title, a short reason from the event
+>    (exit 143 → "Tirion ran out of time (timed out)"; otherwise the first line of stderr that is not the
+>    "tirion: session" line, or "Tirion exited with code N"), and "will be retried next shift" when the
+>    ledger entry is back in the queue. Count them in the handover's "What went wrong" line too
+>    ("3 Tirion fixes failed: ajv, body-parser, brace-expansion").
+> 2. "✅ 9 fixes ready" counts PRs #1 and #2 from earlier shifts. Split it: fixes made this shift (a
+>    `gate` event with a PR in this shift's run log) under "## ✅ Fixed", and earlier PRs that are still
+>    waiting under a short line "Still waiting for review from earlier shifts: #1, #2". The handover counts
+>    only this shift's fixes.
+> 3. "17 findings checked" is not what happened: the `patrol` events say how many findings the patrol saw
+>    and queued (data.findings, data.queue). Say "<last patrol findings> findings on patrol (<queue>
+>    auto-fixable)" in the handover and in the stats line.
+> 
+> Add tests in test/ using a small fixture shaped like the real log. A real shift is not running now, but
+> do not run `npm run shift` and do not publish anything (no --publish, no network). You may regenerate
+> the local report with `node src/agents/clerk.js --shift 2026-12-20-night --no-publish --no-voice` to
+> check the output. Finish with `timeout 300 npm test`.
+
+## [x] T10g: Omega time limit for Tirion, real failure reasons
+
+> Read AGENTS.md first. Two follow-ups from the real night shift 2026-12-20-night.
+> 
+> 1. Real bug: the body-parser fix (391ab2a5) was killed after exactly 2m 00s (exit 143). Omega's
+>    CommandSubagentRunner stops a subagent after DEFAULT_SUBAGENT_TIMEOUT_MS = 120_000 unless it gets
+>    a timeoutMs (node_modules/@future-agi/omega-core/dist/subagents.js: input.timeoutMs ??
+>    profile.timeoutMs ?? defaultTimeoutMs). src/agents/fixer.js passes `--timeout 900` to Tirion but no
+>    timeoutMs to Omega, and config.TIRION_TIMEOUT_SECONDS (900) is not used there. Use
+>    config.TIRION_TIMEOUT_SECONDS for both: Tirion's --timeout, and timeoutMs (seconds * 1000 plus a
+>    30 s grace) on the CommandSubagentRunner run. Add a test that the run gets that timeoutMs.
+> 2. src/report/format.js failure reasons now show a tool trace ("tool: grep, ..."). Read the reason from
+>    the stderr instead, in this order: a line "permission: shell, <cmd>, denied ..." → "Tirion's headless
+>    permission mode blocked `<cmd>`"; a line "tirion: cancelled after <time>" → "Tirion was stopped after
+>    <time> (time limit)"; exit 143 → "Tirion was stopped (time limit)"; else the first "error:" line; else
+>    "Tirion exited with code N". Also "1 Tirion fix failed" in the singular. Add tests from the real
+>    stderr shapes (copy short lines from runs/2026-12-20-night.jsonl fix events).
+> 
+> Do not run `npm run shift` and do not publish anything. Finish with `timeout 300 npm test`.
+
 ## Backlog from review
 
 - src/shift.js patrol-error: the first-line split uses /\\r?\\n/ (escaped), so a multi-line error is logged whole.

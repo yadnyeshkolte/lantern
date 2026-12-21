@@ -25,7 +25,7 @@ export async function writeMorningReport({ shiftId, startedAt, endedAt, publish 
   const runEvents = events ?? await readEvents(shiftId);
   const shiftStart = startedAt ?? inferBoundary(runEvents, ledger, 'start') ?? now;
   const shiftEnd = endedAt ?? inferBoundary(runEvents, ledger, 'end') ?? now;
-  const included = ledger.filter((entry) => inShift(entry, runEvents, shiftStart, shiftEnd));
+  const included = ledger.filter((entry) => inShift(entry, runEvents, shiftStart, shiftEnd) || ['opened', 'pr-opened'].includes(entry.steps?.gate?.result?.status));
   const relevantEvents = runEvents.filter((event) => ['fix', 'gate', 'scanner-error'].includes(event.event));
   const byFp = new Map(included.map((entry) => [entry.fingerprint, entry]));
   let templates = relevantEvents.map((event) => templateEvent(event, byFp));

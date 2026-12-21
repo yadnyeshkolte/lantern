@@ -35,8 +35,8 @@ test('failed section is present without failures; repeated publish edits the sam
   const calls = [];
   const stateDir = join(reportsDir, 'state');
   const exec = async (_cmd, args) => { calls.push(args); return args[1] === 'list' ? { code: 0, stdout: '[]' } : args[1] === 'create' ? { code: 0, stdout: 'https://github.com/a/b/issues/7' } : { code: 0, stdout: '' }; };
-  await writeMorningReport({ shiftId: 's2', startedAt: start, endedAt: end, reportsDir, stateDir, entries: [], events: [], exec });
-  await writeMorningReport({ shiftId: 's2', startedAt: start, endedAt: end, reportsDir, stateDir, entries: [], events: [], exec });
+  await writeMorningReport({ shiftId: 's2', startedAt: start, endedAt: end, reportsDir, stateDir, now: new Date('2026-12-20T12:00:00Z'), entries: [], events: [], exec });
+  await writeMorningReport({ shiftId: 's2', startedAt: start, endedAt: end, reportsDir, stateDir, now: new Date('2026-12-20T12:00:00Z'), entries: [], events: [], exec });
   assert.equal(calls.filter((args) => args[1] === 'create').length, 1);
   assert.equal(calls.filter((args) => args[1] === 'edit').length, 1);
   const md = await readFile(join(reportsDir, '2026-12-20.md'), 'utf8'); assert.match(md, /No failures tonight/);
@@ -110,12 +110,45 @@ test('more than five needs-human entries link to the dated full report', async (
   assert.match(md, /\+2 more \(full list in reports\/2026-12-20\.html\)/);
 }));
 
+test('shift events drive failed fixes, current PRs and patrol counts', async () => temp(async (reportsDir) => {
+  const entries = [
+    { fingerprint: 'ajv', package: 'ajv', title: 'Prototype Pollution in Ajv', steps: { triage: { result: { decision: 'auto-fix' } } } },
+    { fingerprint: 'body', package: 'body-parser', title: 'body-parser denial of service', steps: { triage: { result: { decision: 'auto-fix' } } } },
+    { fingerprint: 'brace', package: 'brace-expansion', title: 'brace-expansion DoS', steps: { triage: { result: { decision: 'auto-fix' } } } },
+    { fingerprint: 'fallback', title: 'Fallback timeout', steps: { triage: { result: { decision: 'auto-fix' } } } },
+    { fingerprint: 'current', title: 'Current fix', steps: { gate: { result: { status: 'opened', number: 3, url: 'https://example.test/pull/3' } } } },
+    { fingerprint: 'old', title: 'Earlier fix', steps: { gate: { result: { status: 'opened', number: 2, url: 'https://example.test/pull/2' } } } },
+  ];
+  const events = [
+    { event: 'patrol', timestamp: start, data: { findings: 398, queue: 69 } },
+    { event: 'gate', fingerprint: 'current', timestamp: end, data: { status: 'opened', number: 3, url: 'https://example.test/pull/3' } },
+    { event: 'fix', fingerprint: 'ajv', timestamp: end, data: { status: 'failed', exitCode: 1, stderr: 'tirion: session sess_d368405382d5f891\ntool: shell, npm view ajv@6.12.6 dist.integrity\npermission: shell, npm view ajv@6.12.6 dist.integrity, denied under fail-on-ask: Auto was not sure enough' } },
+    { event: 'fix', fingerprint: 'body', timestamp: end, data: { status: 'failed', exitCode: 143, stderr: 'tirion: session sess_31549a7999de5d02\ntool: grep, body-parser\ntirion: cancelled after 2m 00s, 8 tool calls\nerror: interrupted by termination signal (SIGTERM)' } },
+    { event: 'fix', fingerprint: 'brace', timestamp: end, data: { status: 'failed', exitCode: 1, stderr: 'tirion: session sess_dea0a6d80f472c28\nerror: non-interactive prompt requested permission; rerun with --prompt-permission-mode auto-approve-ask' } },
+    { event: 'fix', fingerprint: 'fallback', timestamp: end, data: { status: 'failed', exitCode: 143, stderr: 'tool: grep, something' } },
+  ];
+  const result = await writeMorningReport({ shiftId: 'event-report', startedAt: start, endedAt: end, reportsDir, entries, events, publish: false });
+  const md = await readFile(result.markdownPath, 'utf8');
+  assert.match(md, /398 findings on patrol \(69 auto-fixable\)/);
+  assert.match(md, /Patrolled .*398 findings on patrol \(69 auto-fixable\)/);
+  assert.match(md, /1 fix ready for review/);
+  assert.match(md, /Still waiting for review from earlier shifts: #2/);
+  assert.match(md, /Prototype Pollution in Ajv — Tirion's headless permission mode blocked `npm view ajv@6\.12\.6 dist\.integrity` — will be retried next shift/);
+  assert.match(md, /body-parser denial of service — Tirion was stopped after 2m 00s \(time limit\) — will be retried next shift/);
+  assert.match(md, /brace-expansion DoS — non-interactive prompt requested permission; rerun with --prompt-permission-mode auto-approve-ask — will be retried next shift/);
+  assert.match(md, /4 Tirion fixes failed: ajv, body-parser, brace-expansion, Fallback timeout/);
+  assert.match(md, /Fallback timeout — Tirion was stopped \(time limit\) — will be retried next shift/);
+  assert.match(md.split('\n')[0], /398 findings on patrol \(69 auto-fixable\)/);
+  assert.ok(md.split('\\n').slice(0, 5).some((line) => line.includes('4 Tirion fixes failed')));
+  assert.doesNotMatch(md, /9 fixes ready/);
+}));
+
 test('covered findings appear under their PR and in stats', async () => temp(async (reportsDir) => {
   const entries = [
     { fingerprint: 'pr', title: 'Primary', file: 'src/a.js', line: 4, steps: { gate: { result: { status: 'opened', url: 'https://github.com/x/y/pull/12' }, completedAt: '2026-12-20T05:00:00Z' } } },
     { fingerprint: 'covered', status: 'covered', title: 'Sibling', file: 'src/a.js', line: 5, steps: { gate: { result: { status: 'covered', coveredBy: 'pr', url: 'https://github.com/x/y/pull/12' }, completedAt: '2026-12-20T05:01:00Z' } } },
   ];
-  const result = await writeMorningReport({ shiftId: 'covered', startedAt: start, endedAt: end, reportsDir, entries, events: [], publish: false });
+  const result = await writeMorningReport({ shiftId: 'covered', startedAt: start, endedAt: end, reportsDir, entries, events: [{ event: 'gate', fingerprint: 'pr', timestamp: '2026-12-20T05:00:00Z', data: { status: 'opened', number: 12, url: 'https://github.com/x/y/pull/12' } }], publish: false });
   const md = await readFile(result.markdownPath, 'utf8');
   assert.match(md, /also covers 1 finding: Sibling \(src\/a\.js:5\)/);
   assert.match(md, /1 covered/);
@@ -128,7 +161,7 @@ test('Discord uses multipart for an audio note and JSON without one', async () =
     const requests = [];
     const fetch = async (_url, options) => { requests.push(options); return { ok: true }; };
     const exec = async (cmd, args) => { if (cmd === 'edge-tts') await writeFile(args.at(-1), 'mp3 bytes'); return args[1] === 'list' ? { code: 0, stdout: '[]', stderr: '' } : { code: 0, stdout: '', stderr: '' }; };
-    await writeMorningReport({ shiftId: 'audio', startedAt: start, endedAt: end, reportsDir, stateDir: join(reportsDir, 'state'), entries: [], events: [], exec, fetch });
+    await writeMorningReport({ shiftId: 'audio', startedAt: start, endedAt: end, reportsDir, stateDir: join(reportsDir, 'state'), now: new Date('2026-12-20T12:00:00Z'), entries: [], events: [], exec, fetch });
     assert.ok(requests[0].body instanceof FormData);
     assert.ok(requests[0].body.get('payload_json'));
     assert.equal(requests[0].body.get('files[0]').name, 'lantern-2026-12-20.mp3');

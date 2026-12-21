@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { fixFinding } from '../src/agents/fixer.js';
+import { config } from '../src/config.js';
 import { isStepDone, upsertFinding } from '../src/ledger.js';
 
 const originalDirectory = process.cwd();
@@ -48,6 +49,16 @@ test('fixer creates a Lantern worktree, commits changes, and skips recorded fixe
   assert.match(git(worktree, 'log', '-1', '--format=%s'), /fix\(security\): Safe fix \[lantern 12345678\]/);
   assert.equal(await isStepDone(finding.fingerprint, 'fix'), true);
   assert.equal((await fixFinding(finding, { repoDir: repo, baseBranch: 'main', command: '/missing', worktreeRoot })).status, 'skipped');
+}));
+
+test('fixer gives the subagent the configured timeout plus grace and passes it to Tirion', async () => fixture(async ({ root, repo }) => {
+  const finding = { fingerprint: 'timeout1234567890', title: 'Timeout', ruleId: 'R0', file: 'app.js' };
+  await upsertFinding(finding);
+  let runOptions;
+  const runner = { run: async (options) => { runOptions = options; return { exitCode: 1, stderr: 'failure' }; } };
+  await fixFinding(finding, { repoDir: repo, baseBranch: 'main', worktreeRoot: join(root, 'lantern-state', 'worktrees'), runner });
+  assert.equal(runOptions.timeoutMs, config.TIRION_TIMEOUT_SECONDS * 1000 + 30_000);
+  assert.equal(runOptions.profile.args[runOptions.profile.args.indexOf('--timeout') + 1], String(config.TIRION_TIMEOUT_SECONDS));
 }));
 
 test('fixer continues a previously pushed remote branch when the local branch is absent', async () => fixture(async ({ root, repo }) => {
