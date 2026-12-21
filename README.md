@@ -50,17 +50,22 @@ mid-fix, restarts it and prints `PASS` when nothing finished was redone.
 ## The morning report
 
 The Night Clerk leaves a handover as a GitHub issue, a one-page HTML dashboard
-(`reports/<date>.html`) and a Discord message with a short voice note. It always says what went wrong:
+(`reports/<date>.html`) and a Discord message with a short voice note. It always says what went wrong.
+This is the handover from a real 7-hour night shift against a NodeGoat fork:
 
 ```
-🏮 Good morning. 1h 50m on patrol, 398 findings checked, 3 Tirion runs.
-✅ 2 fixes ready for review; each passed the SonarQube gate.
-👉 220 items need a human; the full list is below.
-⚠️ Most urgent: 5 leaked secrets (rotate them), 1 malicious package (remove it).
-❌ What went wrong: Lantern was stopped at 13:37 IST and restarted at 13:38; it picked up Code
+🏮 Good morning. 7h 0m on patrol, 398 findings on patrol (69 auto-fixable), 10 Tirion runs.
+✅ 7 fixes ready for review; each passed the SonarQube gate.
+Still waiting for review from earlier shifts: #1, #2
+❌ What went wrong: Lantern was stopped at 22:52 IST and restarted at 22:52; it picked up NoSQL
    Injection via unsanitized user input at step fix without redoing finished work. Hit the cap of
-   3 Tirion runs at 13:41; 174 auto-fix findings wait for the next shift.
+   10 Tirion runs at 23:05; 6 auto-fix findings wait for the next shift. 3 Tirion fixes failed:
+   ajv, body-parser, brace-expansion.
 ```
+
+The first version of that report said "No failures tonight", because a failed fix goes back into
+the queue. It was corrected the same morning ([issue #4](https://github.com/yadnyeshkolte/lantern/issues/4)),
+and failures are now read from the shift's run log.
 
 <img src="docs/images/morning-report.png" alt="Lantern morning report dashboard" width="560">
 
