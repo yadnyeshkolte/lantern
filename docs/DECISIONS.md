@@ -9,6 +9,11 @@ copies the primed manifests back, and verifies the committed files in separate s
 The baseline OSV scan distinguishes new malware findings from existing ones; neither an unavailable
 scanner nor a green Sonar gate alone can approve a dependency change.
 
+## 2026-12-22: the offline demo kills inside the fake fix
+The child signals readiness over IPC after appending the fake fix call but before marking
+it complete. The parent kills it then, not after a sleep or a `run` log line. The interrupted
+fix should therefore appear twice in the side-effect file; completed work should appear once.
+
 ## 2026-12-19: every gh call names the target repo explicitly
 Targets are forks. In a fork's clone, `gh pr create` can resolve to the upstream parent
 (OWASP/NodeGoat), and an unattended night could then open PRs on someone else's project. So every

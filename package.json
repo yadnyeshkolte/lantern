@@ -6,6 +6,7 @@
     "test": "node --test test/*.test.js",
     "shift": "node src/shift.js",
     "demo:plug": "bash scripts/demo-plug.sh",
+    "demo:plug:offline": "node scripts/demo-plug-offline.mjs",
     "coverage": "node --test --experimental-test-coverage --test-reporter=lcov --test-reporter-destination=coverage/lcov.info test/*.test.js",
     "scan:osv": "bash scripts/scan-osv.sh",
     "scan:secrets": "bash scripts/scan-secrets.sh"

@@ -1,8 +1,8 @@
 import { appendFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
-export function createRunLog(shiftId) {
-  const file = join('runs', `${shiftId}.jsonl`);
+export function createRunLog(shiftId, { directory = 'runs' } = {}) {
+  const file = join(directory, `${shiftId}.jsonl`);
   return async function log(event) {
     const entry = {
       timestamp: new Date().toISOString(),
@@ -12,7 +12,7 @@ export function createRunLog(shiftId) {
       fingerprint: event.fingerprint ?? null,
       data: event.data ?? {},
     };
-    await mkdir('runs', { recursive: true });
+    await mkdir(directory, { recursive: true });
     await appendFile(file, `${JSON.stringify(entry)}\n`, 'utf8');
     const fp = entry.fingerprint ? ` fp=${entry.fingerprint}` : '';
     console.log(`[${entry.level}] ${entry.agent}: ${entry.event}${fp}`);

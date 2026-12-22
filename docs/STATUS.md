@@ -2,9 +2,11 @@
 
 Keep this short and current. Any agent: read first, update before you stop.
 
-_Last updated: 2026-12-22 (Tue) IST: Lantern is SUBMITTED. Remaining work is optional polish only._
+_Last updated: 2026-12-22 (Tue) IST: Lantern is SUBMITTED. Offline pull-the-plug demo is ready._
 
 ## Done
+
+- ✅ T14: `npm run demo:plug:offline` kills and resumes a real shift with fake integrations and temp-only state. The demo and duplicate-side-effect regression test pass. The live demo remains unchanged; no offline-demo blockers.
 
 - ✅ Demo video: `~/Videos/lantern/lantern-final-v1.mp4` (2:48.5, 1080p, owner's voiceover). Remotion project in `~/lantern-video`; cut notes in `~/Videos/lantern/analysis/lantern-final-v1/notes.md`. On YouTube (public): https://youtu.be/ZoT3FJSW44M. **Submitted** on the WeMakeDevs form (team SecOnes, code YX7R7J); it can still be edited until Dec 23 23:59 IST.
 - ✅ README: screenshots (crew, PR diff, fork PRs, Tirion at work, pull-the-plug, report, Discord, correction), the real night in numbers, known limits. The 2026-12-20 night run log is committed as `runs/2026-12-20-night.jsonl` (other files in `runs/` stay gitignored). Next: Tirion tasks for the silent gate failure and date-named report files (backlog in docs/TIRION_TASKS.md).
