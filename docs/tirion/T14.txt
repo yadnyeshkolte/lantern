@@ -1,0 +1,29 @@
+Read AGENTS.md and docs/DESIGN.md first. Plan, then build.
+
+`npm run demo:plug` proves the pull-the-plug behaviour on a real target, but it needs Docker, gh, a Sonar
+token, Tirion and a repo you own, and its script needs setsid, jq and GNU date. Someone who has just cloned
+Lantern cannot run it. Add an offline version that works on Linux and macOS after only `git clone` and
+`npm install`: `npm run demo:plug:offline`.
+
+Write it in Node (scripts/demo-plug-offline.mjs plus one small child script if you need it), no new
+dependencies, no shell tools, no network, no .env needed.
+- REAL: Lantern's own shift loop (runShift in src/shift.js), the per-finding Omega workflow and its
+  checkpoints (src/workflow.js), the ledger, the run log, and an actual SIGKILL of a child process.
+- FAKED, and the output must say so plainly in its first lines: the scanners, Tirion, GitHub and the
+  SonarQube gate. Inject them through the options runShift and runOrResume already have. If a small
+  injectable option is missing, add it without changing default behaviour.
+- Use three fake findings and a temporary LANTERN_STATE_DIR and run-log directory. Never read or write the
+  repo's real state/ or runs/, never publish a report, and remove the temp dir at the end.
+- Flow: start the shift in a child process; finding 1 completes (fix and gate); SIGKILL the child while
+  finding 2 is in the middle of its fix step; print what is on disk (the ledger and checkpoint state);
+  start a new process with the same shift id; show finding 1 skipped, finding 2 resumed at step=fix, and
+  finding 3 run normally.
+- Prove it by counting actual side effects, not log lines: each fake fix and gate appends one line to a
+  file. Finding 1's fix and gate must each have run exactly once across both processes, and each finding
+  must have exactly one gate. Print a short table and PASS, or FAIL with the reason and exit code 1.
+- Readable output with timestamps, under about 20 seconds in total, with a clear timeout error if the
+  child never reaches the kill point. Always kill the child on exit or Ctrl+C.
+Add test/demo-offline.test.js that runs the script and expects exit code 0 and PASS, and one test showing
+the check really fails when finished work is repeated.
+Do not edit the README. Do not touch src/agents/, src/scanners/ or src/patrol.js: another task is changing
+those files now. Do not commit. Finish with `timeout 300 npm test`.
