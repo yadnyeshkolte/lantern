@@ -1,0 +1,6 @@
+SonarQube's quality gate on main is red because of one new issue: javascript:S2871 (critical) in
+src/agents/verify-deps.js line 95, "Provide a compare function to avoid sorting elements alphabetically."
+Fix it with the smallest change: give the sort of advisory ids an explicit compare function whose order does not
+depend on the machine's locale. Check src/ for any other `.sort()` without a compare function that is new since
+commit f45a423 and fix those too. Change nothing else and do not commit. Finish with
+`node --test test/verify-deps.test.js test/gatekeeper.test.js`.

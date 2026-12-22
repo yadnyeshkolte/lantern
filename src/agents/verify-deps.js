@@ -92,7 +92,7 @@ async function verifyAdvisories(finding, lockText, baseText, options) {
   if (remaining.length) issues.push(`Clear ${finding.ruleId} from every copy of ${finding.package}; still reported at ${[...new Set(remaining.map((item) => item.version))].join(', ')}`);
   if (newMalicious.length) issues.push(`Remove new malicious dependencies: ${newMalicious.map((item) => `${item.package}@${item.version} (${item.ruleId})`).join(', ')}`);
   if (issues.length) throw new Error(issues.join('; '));
-  return { remainingAdvisories: [...new Set(forPackage.map((item) => item.ruleId))].sort() };
+  return { remainingAdvisories: [...new Set(forPackage.map((item) => item.ruleId))].sort((a, b) => Number(a > b) - Number(a < b)) };
 }
 
 function parseLocks(lockText, baseText) {
