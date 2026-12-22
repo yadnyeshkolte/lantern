@@ -773,7 +773,17 @@ Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start eac
 > Do not run `npm run shift` or `npm run demo:plug` and do not touch the real state/ (use temp dirs in
 > tests). Finish with `timeout 300 npm test`.
 
+## [x] T12 to T15: after the first night
+
+The full briefs are in `docs/tirion/`.
+
+- [x] T12: a real gate for dependency fixes (`npm ci`, integrity hashes, advisory rescan). T12b fixes the SonarQube issue it caused.
+- [x] T13: pace fixes across the night, log and retry gate errors, requeue, reports by shift id.
+- [x] T14: offline pull-the-plug demo.
+- [x] T15: count the fixes still waiting, and name advisories an upgrade brings in.
+
 ## Backlog from review
+- [ ] A full disk makes `npm ci` fail in the dependency gate, which then counts against the fix. Treat ENOSPC as a machine problem and retry later.
 - [x] T13: log the failing workflow step, retry transient SonarQube polling errors, and resume a failed gate without rerunning a completed fix.
 - [x] T13: name report files by shift ID so shifts on the same day do not overwrite one another.
 

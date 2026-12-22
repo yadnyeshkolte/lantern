@@ -58,7 +58,9 @@ The next morning we checked those 24 PRs and #16 again from a fresh clone, witho
   Lantern's gate.
 - **Two of Lantern's own statements were wrong.** The report said 0 fixes were waiting, but 4 were. And
   [#21](https://github.com/yadnyeshkolte/NodeGoat/pull/21) fixes `express` but brings in three `qs` advisories
-  that `master` does not have, which the PR does not mention.
+  that `master` does not have, which the PR does not mention. Tirion fixed both the same morning
+  ([T15](docs/tirion/T15.txt)): the report now takes the number from what the queue measured, and a dependency PR
+  names any advisory its upgrade brings in.
 
 ## What the crew does
 
@@ -93,7 +95,7 @@ injection in NodeGoat.
 Every file in [`src/`](src/) was written by Tirion (headless, through the Codex profile:
 `gpt-6-luna` up to T11, `gpt-6.2-sol` from T12), one task at a time. Each task is a plain-text brief in [`docs/tirion/`](docs/tirion/),
 and [`docs/TIRION_TASKS.md`](docs/TIRION_TASKS.md) lists them all, from T1 (the crash-safe ledger)
-through T13 (pacing the night and retrying the gate). The human part was writing the briefs, reviewing the diffs and
+through T15 (counting what is still waiting). The human part was writing the briefs, reviewing the diffs and
 committing. Tirion also fixed Lantern's own bugs as they showed up, including the dishonest first
 morning report described below.
 
@@ -101,7 +103,7 @@ morning report described below.
 
 Lantern's own code is analysed by SonarQube Cloud on every push to `main`, and the quality gate
 is green ([dashboard](https://sonarcloud.io/summary/new_code?id=yadnyeshkolte_lantern)). CI runs
-the 88 tests on every push to `main` and on every pull request.
+the 96 tests on every push to `main` and on every pull request.
 
 ## Pull the plug
 
@@ -196,6 +198,8 @@ have copies bundled inside other packages, so those now go to a human.
   suite is not run. A human reviews every PR.
 - **The dependency PRs conflict with each other.** Each starts from `master` and edits the same two files, so of the
   300 possible pairs from the second night (with #16), 218 conflict. Merging one means refreshing most of the others.
+- **An upgrade can bring in new advisories.** The PR lists them, but they do not block it; only new malicious
+  packages do. A human decides.
 - **SonarQube does not check lockfiles.** Lantern verifies dependency fixes separately, but
   an incompatible upgrade may still need runtime testing before merge.
 - Secrets and malicious packages are never auto-fixed: rotating a key or removing a package is

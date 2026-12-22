@@ -2,13 +2,13 @@
 
 Keep this short and current. Any agent: read first, update before you stop.
 
-_Last updated: 2026-12-23 (Wed) IST: Lantern is SUBMITTED (editable until 23:59 IST tonight). The second night is done and checked; T15 is in progress._
+_Last updated: 2026-12-23 (Wed) IST: Lantern is SUBMITTED (editable until 23:59 IST tonight). The second night is done and checked; T15 is on `main`._
 
 ## Second night: done
 
 - ✅ Shift `2026-12-22-night`: 21:44 to 04:44 IST, 7h 0m, 14 patrols, 84 heartbeats, 24 Tirion runs (the cap), no errors or restarts. #12 repaired in place, #17 to #39 opened. Log: `runs/2026-12-22-night.jsonl`. Report: issue #5 and Discord.
 - ✅ All 24, plus #16 from the smoke test, checked from a fresh clone without Lantern's code: `npm ci` works, integrity hashes present, target advisory gone, NodeGoat starts and passes 19 smoke checks (Node 24, database stubbed). npm 6, which the target's Dockerfile uses, also installs the pinned versions (tried on #37, #38, #39).
-- ❌ Two wrong statements, being fixed in T15: the report says 0 fixes wait, but set-value, shelljs, tmp and xml2js never got a turn; and PR #21 does not say that the express upgrade brings in three `qs` advisories. #26 and #28 list an advisory as "still reported" that their upgrade brought in.
+- ✅ T15 (96 tests pass) fixes two wrong statements from that night: the report says 0 fixes wait, but set-value, shelljs, tmp and xml2js never got a turn; and PR #21 does not say that the express upgrade brings in three `qs` advisories. #26 and #28 list an advisory as "still reported" that their upgrade brought in. Rebuilt from last night's log and a copy of the state, the report now says 4 wait; the gate names the new advisories on #21, #26 and #28. The live report and PRs still have the old text.
 - ⚠️ 218 of the 300 pairs among the 25 PRs conflict (same `overrides` block and lockfile), so merging one means refreshing the others.
 - Not done, needs the owner's OK: a correcting comment on issue #5 and on PRs #21, #26 and #28; the new log and report links in the submission form.
 
