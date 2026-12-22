@@ -24,9 +24,9 @@ The full run log is in the repo: [`runs/2026-12-20-night.jsonl`](runs/2026-12-20
 | Patrols on Omega | 16 (each one rescans: 398 findings, 69 safe to auto-fix) |
 | Heartbeats in the log | 83 |
 | Tirion runs | 10, the cap for one shift |
-| Pull requests | 7, each passed the SonarQube gate: [NodeGoat #5 – #11](https://github.com/yadnyeshkolte/NodeGoat/pulls) |
+| Pull requests | 7, each passed the SonarQube gate: [NodeGoat #5 – #11](https://github.com/yadnyeshkolte/NodeGoat/pulls?q=is%3Apr). **3 of them were wrong** (#9, #10, #11) and are closed: see [below](#when-a-green-gate-was-not-enough) |
 | Pulled the plug | `kill -9` at 22:52 in the middle of a fix; the restart resumed it at the same step and it became PR #6 |
-| Failed fixes | 3, named in the report with the reason; all 3 were retried the next day (PRs #12 – #14) |
+| Failed fixes | 3, named in the report with the reason; all 3 were retried the next day (#12 – #14; #13 and #14 were also wrong and are closed) |
 | Merged | Nothing. Every change waits for a human. |
 
 All 10 Tirion runs happened in the first 15 minutes. At 23:05 the shift hit its cap, and for the
@@ -128,6 +128,22 @@ with a comment saying exactly what was wrong. Tirion then changed the Night Cler
 from the shift's run log, with the real reason for each.
 
 ![The correction comment on issue #4](docs/images/report-correction.png)
+
+### When a green gate was not enough
+
+Two days later we checked the dependency PRs by hand, and most did not hold up. Tirion had edited
+`package-lock.json` as text: one lockfile was invalid JSON, two failed `npm ci`, three had lost their
+integrity hashes, and three still had the vulnerability they claimed to fix. SonarQube passed them all,
+because its gate does not check lockfiles, and Lantern only syntax-checked `.js` files.
+
+Six PRs are closed, each with a comment saying what was wrong
+([#9](https://github.com/yadnyeshkolte/NodeGoat/pull/9),
+[#10](https://github.com/yadnyeshkolte/NodeGoat/pull/10),
+[#11](https://github.com/yadnyeshkolte/NodeGoat/pull/11),
+[#13](https://github.com/yadnyeshkolte/NodeGoat/pull/13),
+[#14](https://github.com/yadnyeshkolte/NodeGoat/pull/14),
+[#15](https://github.com/yadnyeshkolte/NodeGoat/pull/15)). A dependency gate that installs the lockfile and
+rescans it before any PR opens is being added now.
 
 ## Known limits
 
