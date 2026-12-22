@@ -7,7 +7,7 @@ import config from './config.js';
 import { createRunLog } from './log.js';
 import { scout as defaultScout } from './agents/scout.js';
 import { triage as defaultTriage } from './agents/triage.js';
-import { runOrResume as defaultRun, inspectCheckpoint } from './workflow.js';
+import { runOrResume as defaultRun, inspectCheckpoint, needsGateRepair } from './workflow.js';
 import { runPatrol } from './patrol.js';
 import { writeMorningReport } from './report/index.js';
 import { isStepDone, list as listFindings } from './ledger.js';
@@ -91,25 +91,19 @@ export async function runShift(options = {}) {
       for (const finding of queue) {
         if (stopping) break;
         const fp = finding.fingerprint;
-        const ledger = await listFindings();
-        const prior = ledger.find((item) => item.fingerprint === fp);
-        const failedStatuses = ['failed', 'retry-later', 'gate-failed'];
-        const hasFailedResult = failedStatuses.includes(prior?.steps?.fix?.result?.status)
-          || failedStatuses.includes(prior?.steps?.gate?.result?.status);
-        if (await isStepDone(fp, 'gate') && !hasFailedResult) {
+        const prior = (await listFindings()).find((item) => item.fingerprint === fp);
+        const hasFailedResult = ['failed', 'retry-later'].includes(prior?.steps?.fix?.result?.status);
+        const repairGate = needsGateRepair(prior);
+        if (await isStepDone(fp, 'gate') && !hasFailedResult && (!repairGate || prior.steps.gate.result?.status === 'gave-up')) {
           if (prior?.status === 'covered') await log({ event: 'skip', fingerprint: fp, data: { message: `skip fp=${fp} (covered)` } });
           else await log({ event: 'skip', fingerprint: fp, data: { message: `skip fp=${fp} (done)` } });
           continue;
         }
-        const fixStep = ledger.find((entry) => entry.fingerprint === fp)?.steps?.fix;
+        const fixStep = prior?.steps?.fix;
         const fixDone = fixStep?.done === true;
         const fixStatus = fixStep?.result?.status;
         if (fixDone && ['no-change', 'gave-up'].includes(fixStatus)) {
           await log({ event: 'skip', fingerprint: fp, data: { message: `skip fp=${fp} (${fixStatus})` } });
-          continue;
-        }
-        if (state.tirionRuns >= maxRuns && !fixDone) {
-          if (!capLogged) { await log({ event: 'cap-reached', data: { tirionRuns: state.tirionRuns, maxRuns } }); capLogged = true; }
           continue;
         }
         let checkpoint = await inspectCheckpoint(fp, { checkpointRoot: join(stateRoot, 'checkpoints') });
@@ -119,7 +113,13 @@ export async function runShift(options = {}) {
           await log({ event: 'skip', fingerprint: fp, data: { message: `skip fp=${fp} (gave-up)` } });
           continue;
         }
-        const retry = failedFix;
+        const retry = failedFix || (repairGate && (!checkpoint || checkpoint.phase === 'finished'));
+        const finished = checkpoint?.phase === 'finished';
+        const runsFix = retry || (!fixDone && (!checkpoint || finished || ['input', 'fix'].includes(checkpoint.nextNode)));
+        if (state.tirionRuns >= maxRuns && runsFix) {
+          if (!capLogged) { await log({ event: 'cap-reached', data: { tirionRuns: state.tirionRuns, maxRuns } }); capLogged = true; }
+          continue;
+        }
         if (retry && checkpoint) {
           const checkpointPath = join(stateRoot, 'checkpoints', `${fp}.json`);
           const archiveDir = join(stateRoot, 'checkpoints', 'failed');
@@ -127,15 +127,17 @@ export async function runShift(options = {}) {
           await rename(checkpointPath, join(archiveDir, `${fp}-${Date.now()}.json`));
           checkpoint = null;
         }
-        const runsFix = !checkpoint || checkpoint.nextNode === 'fix';
-        await log({ event: checkpoint ? 'resume' : 'run', fingerprint: fp, data: checkpoint
+        const resume = checkpoint && !finished;
+        const attempts = Math.max(fixAttempts, repairGate ? prior.gateAttempts ?? 0 : 0);
+        await log({ event: resume ? 'resume' : 'run', fingerprint: fp, data: resume
           ? { message: `resume fp=${fp} at step=${checkpoint.nextNode}`, phase: checkpoint.phase }
-          : retry ? { retry: fixAttempts + 1 } : {} });
+          : retry ? { retry: attempts + 1 } : {} });
         active = true;
-        try { await runOrResume(finding, { repoDir: dir, baseBranch: config.TARGET_BRANCH, log, retry }); }
+        let result;
+        try { result = await runOrResume(finding, { repoDir: dir, baseBranch: config.TARGET_BRANCH, log, retry }); }
         catch (error) { await log({ event: 'finding-error', level: 'error', fingerprint: fp, data: { message: error.message } }); }
         finally { active = false; }
-        if (runsFix) state.tirionRuns++;
+        if (runsFix && result?.tirionStarted !== false) state.tirionRuns++;
         await save();
       }
       await save();

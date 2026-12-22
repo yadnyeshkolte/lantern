@@ -1,0 +1,53 @@
+Read AGENTS.md and docs/DESIGN.md first. Plan, then build. T12 (dependency gate) is already done.
+
+1. Silent gate failures. In demo-plug-20261221-1105 the gate step for 1548e9e0 failed with "fetch failed";
+   the checkpoint phase was failed, but no gate or finding-error event was logged and the PR stayed a draft.
+   runOrResume returns Omega's failed result and nobody checks it.
+   - src/shift.js: when the workflow result is failed, log `finding-error` with the failing step and its
+     error message.
+   - src/agents/gatekeeper.js: a transient error while polling SonarQube (network error, timeout, HTTP 429
+     or 5xx) must not end the step: log `gate-retry` with the reason and keep polling with a short backoff
+     inside the existing 20 minute limit. HTTP 401/403 fails at once with a clear message. Never log tokens.
+   - src/shift.js: when only the gate failed and the fix step is done, the next patrol resumes at the gate.
+     It must not run Tirion again and must not count toward the cap.
+
+2. Spread the work over the night. Last time all 10 Tirion runs happened in the first 15 minutes. Add
+   MAX_TIRION_RUNS_PER_PATROL (config and .env.example, default 2; also a --max-per-patrol option). When it
+   is reached, log `patrol-cap` once and leave the rest for the next patrol. The shift cap still applies.
+   Retries count. Gate-only resumes do not. With --once keep today's behaviour unless the option is given.
+
+3. Requeue command: scripts/requeue.js, `npm run requeue -- --reason "<why>" <fp> [<fp>...]` (8 or 16
+   characters, error on an unknown or ambiguous one). It gives a finding whose PR turned out to be bad a clean
+   new start: archive its checkpoint to state/checkpoints/failed/ (as src/shift.js does), reopen its fix and
+   gate steps, reset fixAttempts and gateAttempts, clear prUrl and the covered/pr-opened status, and store the
+   reason in lastGateIssues so the next Tirion prompt includes it. Print one line per finding. It must be
+   idempotent and must refuse to run while a shift is active on the same state directory: have the shift
+   write a pid lock file and ignore a stale lock from a killed process, so pull-the-plug still works.
+
+4. Morning report (src/report/). Name the files by shift id instead of date, so a second shift on the same
+   day does not overwrite the first. Report what the dependency gate did: how many dependency fixes were
+   verified, and each fix it blocked with the reason in plain words, under "What went wrong". Count every
+   fix that was attempted, blocked, or given up honestly. Keep the first five lines short.
+
+5. Small ones: src/shift.js splits patrol errors with /\\r?\\n/ (escaped twice), so a multi-line error is
+   logged whole; src/scanners/*.js should resolve scripts/*.sh from the repo root, not the current folder.
+
+6. Dependency targets (src/dependency-queue.js, src/patrol.js, src/agents/fixer.js), found in review of T12.
+   - The queue takes one finding per package, and that finding may have no fixed version even when others
+     do, so the gate can never pass. Choose the target and the finding together: the finding must be one
+     that the target version clears.
+   - Prefer the highest fixed version that is semver-compatible (caret rules) with every installed copy. An
+     override that jumps from 0.2.0 to 0.5.1 can pass `npm ci` and still break the app at runtime. Only if no
+     compatible fix exists, use the lowest fixed version for that finding, set `breaking: true`, and say in
+     the PR body: "Version jump <from> -> <to> may contain breaking changes: test before merging."
+   - Queue compatible fixes before breaking ones.
+   - A package with no fixed version for any advisory becomes needs-human ("no fixed version published").
+   - A priming failure is not counted toward any limit today, so it repeats on every patrol all night. Count
+     it as a fix attempt for that finding (give up after 2), but not as a Tirion run.
+
+7. In PR bodies the SonarQube line for a dependency fix must not oversell: the gate does not check lockfiles.
+   Say "SonarQube quality gate: passed (it does not check lockfiles; see dependency verification)".
+
+Tests for each point (node:test, no network, temp dirs). Keep functions small: the SonarQube gate on this
+repo must stay green. Do not run `npm run shift` or `npm run demo:plug`, and do not touch the real state/,
+runs/ or reports/. Do not commit. Finish with `timeout 300 npm test`.

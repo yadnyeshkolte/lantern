@@ -4,7 +4,8 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gatekeep } from '../src/agents/gatekeeper.js';
-import { isStepDone, list, upsertFinding } from '../src/ledger.js';
+import { runOrResume } from '../src/workflow.js';
+import { isStepDone, list, markStep, upsertFinding } from '../src/ledger.js';
 
 const cfg = { TARGET_REPO: 'owner/repo', TARGET_BRANCH: 'main', TARGET_TEST_COMMAND: '', SONAR_HOST_URL: 'https://sonarcloud.io', SONAR_TOKEN: 'token', SONAR_TARGET_PROJECT_KEY: 'owner_repo' };
 async function fixture(run) {
@@ -12,19 +13,33 @@ async function fixture(run) {
   const previous = process.cwd();
   try { process.chdir(dir); await run(dir); } finally { process.chdir(previous); await rm(dir, { recursive: true, force: true }); }
 }
-function harness({ prs = [], sonar = [], issues = [] } = {}) {
+const head = '1234567890abcdef';
+function harness({ prs = [], sonar = [], commits = [], issues = [] } = {}) {
   const calls = [];
   const exec = async (cmd, args) => {
     calls.push([cmd, ...args]);
     if (cmd === 'git' && args[0] === 'remote') return { code: 0, stdout: 'https://github.com/owner/repo.git' };
     if (cmd === 'git' && args[0] === 'diff') return { code: 0, stdout: args.includes('-U0') ? 'diff --git a/app.js b/app.js\n--- a/app.js\n+++ b/app.js\n@@ -4,3 +4,1 @@\n' : '' };
+    if (cmd === 'git' && args[0] === 'rev-parse') return { code: 0, stdout: `${head}\n${head}\n` };
     if (cmd === 'git' && args[0] === 'log') return { code: 0, stdout: 'fix: safe change' };
     if (cmd === 'gh' && args[0] === 'pr' && args[1] === 'list') return { code: 0, stdout: JSON.stringify(prs) };
     if (cmd === 'gh' && args[0] === 'pr' && args[1] === 'create') return { code: 0, stdout: 'https://github.com/owner/repo/pull/12\n' };
     return { code: 0, stdout: '' };
   };
-  const fetch = async (url) => ({ status: 200, ok: true, json: async () => url.pathname.endsWith('/issues/search') ? { issues } : sonar.shift() ?? { projectStatus: { status: 'OK' } } });
-  return { calls, exec, fetch };
+  const requests = [];
+  const fetch = async (url) => {
+    requests.push(url.pathname);
+    const json = () => {
+      if (url.pathname.endsWith('/issues/search')) return { issues };
+      if (url.pathname.endsWith('/project_pull_requests/list')) {
+        assert.equal(url.searchParams.get('project'), cfg.SONAR_TARGET_PROJECT_KEY);
+        return { pullRequests: [{ key: String(prs[0]?.number ?? 12), commit: { sha: commits.shift() ?? head } }] };
+      }
+      return sonar.shift() ?? { projectStatus: { status: 'OK' } };
+    };
+    return { status: 200, ok: true, json };
+  };
+  return { calls, requests, exec, fetch };
 }
 const finding = () => ({ fingerprint: '12345678abcdef00', title: 'Safe fix', ruleId: 'R1', file: 'app.js', line: 4 });
 
@@ -58,6 +73,16 @@ test('second run reuses an open PR rather than creating another', () => fixture(
   assert.equal(h.calls.some((call) => call[2] === 'create'), false);
 }));
 
+test('an existing PR never accepts Sonar status from before its pushed head', () => fixture(async (worktree) => {
+  const item = finding(); await upsertFinding(item);
+  const h = harness({ prs: [{ number: 7, url: '/pull/7', isDraft: true }], commits: ['previous-commit', head] });
+  let sleeps = 0;
+  const result = await gatekeep(item, { worktree, baseBranch: 'main', config: cfg, exec: h.exec, fetch: h.fetch, sleep: async () => { sleeps++; } });
+  assert.equal(result.status, 'opened');
+  assert.equal(sleeps, 1);
+  assert.deepEqual(h.requests, ['/api/project_pull_requests/list', '/api/project_pull_requests/list', '/api/qualitygates/project_status']);
+}));
+
 test('red gate returns sanitized Sonar issues and leaves the step open', () => fixture(async (worktree) => {
   const item = finding(); await upsertFinding(item);
   const h = harness({ sonar: [{ projectStatus: { status: 'ERROR' } }], issues: [{ rule: 'R1', message: 'bad', component: 'owner_repo:src/app.js', line: 4, effort: 'ignored' }] });
@@ -75,6 +100,55 @@ test('quality gate timeout returns retry-later', () => fixture(async (worktree) 
     const result = await gatekeep(item, { worktree, baseBranch: 'main', config: cfg, exec: h.exec, fetch: h.fetch, sleep: async (ms) => { now += ms; } });
     assert.equal(result.status, 'retry-later');
   } finally { Date.now = originalNow; }
+}));
+
+test('failing target tests reopen the fix and give up after two attempts', () => fixture(async (worktree) => {
+  const item = finding(); await upsertFinding(item);
+  let fixes = 0;
+  const options = {
+    checkpointRoot: join(worktree, 'checkpoints'), baseBranch: 'main',
+    fix: async () => {
+      assert.equal(await isStepDone(item.fingerprint, 'fix'), false);
+      fixes++;
+      const outcome = { status: 'fixed' }; await markStep(item.fingerprint, 'fix', outcome);
+      return outcome;
+    },
+    gate: (f) => gatekeep(f, {
+      worktree, baseBranch: 'main', config: { ...cfg, TARGET_TEST_COMMAND: 'test-command' },
+      exec: async (cmd, args) => {
+        if (cmd === 'git' && args[0] === 'diff') return { code: 0, stdout: '' };
+        assert.equal(cmd, 'sh');
+        return { code: 1, stderr: 'repair the test failure' };
+      },
+    }),
+  };
+  await runOrResume(item, options);
+  assert.equal(await isStepDone(item.fingerprint, 'fix'), false);
+  assert.match((await list())[0].lastGateIssues[0].message, /repair the test failure/);
+  await runOrResume(item, options);
+  const saved = (await list())[0];
+  assert.equal(saved.status, 'gave-up');
+  assert.equal(saved.steps.gate.result.gateAttempts, 2);
+  assert.equal((await runOrResume(item, options)).status, 'skipped');
+  assert.equal(fixes, 2);
+}));
+
+test('a non-OSV manifest diff also fails verification before tests or push', () => fixture(async (worktree) => {
+  const item = { ...finding(), tool: 'sonar' }; await upsertFinding(item);
+  const events = [];
+  const result = await gatekeep(item, { worktree, baseBranch: 'main', config: cfg,
+    exec: async (cmd, args) => {
+      assert.equal(cmd, 'git');
+      if (args[0] === 'diff') return { code: 0, stdout: 'app.js\npackage.json\n' };
+      if (args[0] === 'merge-base') return { code: 0, stdout: 'base' };
+      assert.equal(args[0], 'show');
+      return { code: 0, stdout: '{broken' };
+    },
+    fetch: async () => assert.fail('Sonar poll began'), log: async (event) => events.push(event),
+  });
+  assert.equal(result.status, 'gate-failed');
+  assert.equal(result.issues[0].rule, 'lockfile');
+  assert.equal(events.find((event) => event.event === 'verify-deps').data.status, 'failed');
 }));
 
 test('wrong git origin refuses before pushing', () => fixture(async (worktree) => {

@@ -1,5 +1,7 @@
 import { AgentWorkflowRunner, OmegaRuntime, defineTool } from '@future-agi/omega-core';
 
+import { planDependencies } from './dependency-queue.js';
+
 const severity = { BLOCKER: 0, CRITICAL: 1, MAJOR: 2 };
 
 export async function runPatrol({ directory, projectKey, log = async () => {}, scout, triage }) {
@@ -22,6 +24,8 @@ export async function runPatrol({ directory, projectKey, log = async () => {}, s
     ['queue', async () => {
       ranSteps.add('queue');
       const decisionMap = new Map(decisions.map((item) => [item.fingerprint, item]));
+      const plans = await planDependencies(findings, decisionMap, directory);
+      decisions = [...decisionMap.values()];
       const eligible = findings.filter((finding) => decisionMap.get(finding.fingerprint)?.decision === 'auto-fix');
       const sonar = eligible.filter((finding) => finding.tool === 'sonar')
         .sort((a, b) => (severity[a.severity] ?? 3) - (severity[b.severity] ?? 3));
@@ -29,10 +33,10 @@ export async function runPatrol({ directory, projectKey, log = async () => {}, s
         .sort((a, b) => (severity[a.severity] ?? 3) - (severity[b.severity] ?? 3));
       const packageSeen = new Set();
       queue = [...sonar, ...osv.filter((finding) => {
-        if (packageSeen.has(finding.package)) return false;
+        if (packageSeen.has(finding.package) || !plans.has(finding.package)) return false;
         packageSeen.add(finding.package);
         return true;
-      })];
+      }).map((finding) => ({ ...finding, ...plans.get(finding.package) }))];
       return queue;
     }],
   ];

@@ -92,6 +92,44 @@ test('failed checkpoint is archived and retried; retry is logged', async () => {
   } finally { if (old === undefined) delete process.env.LANTERN_STATE_DIR; else process.env.LANTERN_STATE_DIR = old; await rm(dir, { recursive: true, force: true }); }
 });
 
+test('finished gate failures run Tirion again and spend the cap', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'lantern-gate-retry-'));
+  const old = process.env.LANTERN_STATE_DIR; process.env.LANTERN_STATE_DIR = dir;
+  const calls = []; const events = [];
+  try {
+    await mkdir(join(dir, 'checkpoints'));
+    await writeFile(join(dir, 'checkpoints', 'gate-fp.json'), JSON.stringify({ phase: 'finished', completedNodeIds: ['input', 'fix', 'gate', 'record', 'final'] }));
+    await writeFile(join(dir, 'ledger.json'), JSON.stringify({ 'gate-fp': {
+      fingerprint: 'gate-fp', status: 'pending', lastGateStatus: 'gate-failed', gateAttempts: 1, steps: { fix: { done: false } },
+    } }));
+    const state = await runShift({ shiftId: 'gate-retry', once: true, maxRuns: 1, exec: async () => {},
+      scout: async () => [finding('gate-fp', 'sonar', null), finding('fresh-fp', 'sonar', null)],
+      triage: async (items) => items.map((entry) => ({ ...entry, decision: 'auto-fix' })),
+      runOrResume: async (entry, { retry }) => { calls.push([entry.fingerprint, retry]); },
+      clerk: async () => {}, log: async (event) => events.push(event) });
+    assert.deepEqual(calls, [['gate-fp', true]]);
+    assert.deepEqual(events.find((event) => event.event === 'run').data, { retry: 2 });
+    assert.equal(state.tirionRuns, 1);
+    assert.equal(events.some((event) => event.event === 'resume'), false);
+    assert.equal((await readdir(join(dir, 'checkpoints', 'failed'))).length, 1);
+  } finally { if (old === undefined) delete process.env.LANTERN_STATE_DIR; else process.env.LANTERN_STATE_DIR = old; await rm(dir, { recursive: true, force: true }); }
+});
+
+test('a priming failure does not take the last Tirion slot from another finding', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'lantern-prime-cap-'));
+  const old = process.env.LANTERN_STATE_DIR; process.env.LANTERN_STATE_DIR = dir;
+  const calls = [];
+  try {
+    const result = await runShift({ shiftId: 'prime-cap', once: true, maxRuns: 1, exec: async () => {},
+      scout: async () => [finding('prime-fp', 'osv', 'a'), finding('other-fp', 'osv', 'b')],
+      triage: async (items) => items.map((entry) => ({ ...entry, decision: 'auto-fix' })),
+      runOrResume: async (entry) => { calls.push(entry.fingerprint); return { tirionStarted: entry.fingerprint !== 'prime-fp' }; },
+      clerk: async () => {}, log: async () => {} });
+    assert.deepEqual(calls, ['prime-fp', 'other-fp']);
+    assert.equal(result.tirionRuns, 1);
+  } finally { if (old === undefined) delete process.env.LANTERN_STATE_DIR; else process.env.LANTERN_STATE_DIR = old; await rm(dir, { recursive: true, force: true }); }
+});
+
 test('resume past fix does not count against Tirion cap', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'lantern-resume-past-fix-'));
   const old = process.env.LANTERN_STATE_DIR; process.env.LANTERN_STATE_DIR = join(dir, 'state');

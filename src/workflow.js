@@ -7,6 +7,12 @@ import { gatekeep } from './agents/gatekeeper.js';
 import { isStepDone, list, reopenStep, upsertFinding } from './ledger.js';
 
 const defaultCheckpointRoot = fileURLToPath(new URL('../state/checkpoints/', import.meta.url));
+const retryGateStatuses = ['gate-failed', 'tests-failed'];
+
+export function needsGateRepair(entry) {
+  return retryGateStatuses.includes(entry?.lastGateStatus ?? entry?.steps?.gate?.result?.status)
+    || (entry?.lastGateStatus === undefined && entry?.gateAttempts > 0 && entry.steps?.fix?.done === false);
+}
 
 export async function inspectCheckpoint(fp, { checkpointRoot = defaultCheckpointRoot } = {}) {
   try {
@@ -27,30 +33,29 @@ export async function runOrResume(finding, {
   let checkpoint;
   try { checkpoint = JSON.parse(await readFile(checkpointPath, 'utf8')); }
   catch (error) { if (error.code !== 'ENOENT') throw error; }
+  const existing = (await list()).find((entry) => entry.fingerprint === fingerprint);
   if (checkpoint?.phase === 'finished') {
-    const saved = (await list()).find((entry) => entry.fingerprint === fingerprint);
-    if (['pr-opened', 'gave-up'].includes(saved?.status)) return { status: 'skipped', fingerprint };
+    if (['pr-opened', 'gave-up'].includes(existing?.status)) return { status: 'skipped', fingerprint };
     await unlink(checkpointPath);
     checkpoint = undefined;
   }
 
-  let fixResult;
-  let gateResult;
-  const existing = (await list()).find((entry) => entry.fingerprint === fingerprint);
-  if (retry) {
+  let fixResult = checkpoint?.state?.nodes?.fix;
+  let gateResult = checkpoint?.state?.nodes?.gate;
+  if (retry || (!checkpoint && needsGateRepair(existing))) {
     if (existing?.steps?.fix) await reopenStep(fingerprint, 'fix');
     if (existing?.steps?.gate) await reopenStep(fingerprint, 'gate');
-  } else if (await isStepDone(fingerprint, 'fix')) fixResult = existing?.steps?.fix?.result;
+  } else if (!fixResult && await isStepDone(fingerprint, 'fix')) fixResult = existing?.steps?.fix?.result;
   const runtime = new OmegaRuntime();
   for (const [name, execute] of [
     ['fix', async () => { fixResult = await fix(finding, { repoDir, baseBranch, log, worktreeRoot }); return fixResult; }],
     ['gate', async () => {
-      if (['no-change', 'gave-up'].includes(fixResult?.status)) {
+      if (['failed', 'retry-later', 'no-change', 'gave-up'].includes(fixResult?.status)) {
         gateResult = { status: fixResult.status };
         return gateResult;
       }
       gateResult = await gate(finding, { worktree: worktreeFor(fingerprint, worktreeRoot), baseBranch, log });
-      if (gateResult?.status === 'gate-failed') {
+      if (retryGateStatuses.includes(gateResult?.status)) {
         await reopenStep(fingerprint, 'fix');
         await reopenStep(fingerprint, 'gate');
       }
@@ -88,7 +93,8 @@ export async function runOrResume(finding, {
   };
   const runner = new AgentWorkflowRunner({ runtime, onCheckpoint: save });
   const input = { input: { fingerprint } };
-  return checkpoint ? runner.resume(workflow, input, { checkpoint }) : runner.run(workflow, input);
+  const result = await (checkpoint ? runner.resume(workflow, input, { checkpoint }) : runner.run(workflow, input));
+  return fixResult?.tirionStarted === false || fixResult?.status === 'skipped' ? { ...result, tirionStarted: false } : result;
 }
 
 export default runOrResume;

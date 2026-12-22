@@ -1,0 +1,81 @@
+Read AGENTS.md and docs/DESIGN.md first. Plan, then build.
+
+Problem, found by checking Lantern's own dependency PRs on NodeGoat (#9 to #15). Tirion hand-edited
+package-lock.json, and the SonarQube gate passed every PR because it does not check lockfiles. PR #10's
+lockfile is invalid JSON; `npm ci` fails on #11 and #13; #9, #11 and #12 lost their `integrity` hashes;
+on #9, #14 and #15 the claimed advisory is still reported. Make dependency fixes real, and block bad ones.
+
+1. Model settings (src/config.js, .env.example, src/agents/fixer.js). Replace the hardcoded model with
+   config TIRION_PROVIDER_PROFILE (default openai_codex), TIRION_MODEL (default gpt-6.2-sol) and
+   TIRION_REASONING_EFFORT (default high), passed as --build-provider-profile, --build-base-model and
+   --reasoning-effort. Throw a clear error if the profile is claude_code (AGENTS.md forbids it).
+
+2. Fixed version (src/scanners/osv.js). An advisory can have several ranges, for example
+   brace-expansion: [0,1.1.18) [2.0.0,2.1.4) [3.0.0,3.0.6) [4.0.0,5.0.9). Today the first `fixed` found is
+   used. Pick the `fixed` of the range that contains the installed version. Compare versions with a small
+   helper, no new dependency. Fall back to null when nothing matches.
+
+3. Dependency fixes (src/agents/fixer.js). Tirion's sandbox has no network, and must not get any: tested,
+   `npm install` inside it ends in EAI_AGAIN. So for tool "osv" Lantern primes the npm cache first and
+   Tirion works offline:
+   a. Restore package.json and package-lock.json in the worktree from baseBranch (the branch may still
+      hold an old hand-edited lockfile). The branch must stay a fast-forward of what was pushed: never
+      rewrite or force-push history. If Tirion fails, leave the worktree clean.
+   b. Prime (new file src/agents/prime-npm.js, exec injectable): copy both files to a new temp dir OUTSIDE
+      the worktree, apply the intended change there (rules in c), run
+      `npm install --package-lock-only --ignore-scripts --no-audit --no-fund` with a 3 minute timeout, and
+      always remove the temp dir. Its only purpose is to fill the npm cache; its files are never copied
+      back, because Tirion makes every change. If priming fails, the fix outcome is `failed` with npm's
+      error, Tirion is not started, and the run does not count toward the cap.
+   c. A separate Tirion prompt for dependency findings: package, installed version(s), advisory id and
+      target version. A direct dependency is bumped in dependencies/devDependencies AND gets an override
+      "<package>": "$<package>" so nested old copies move too. A transitive one gets
+      "<package>": "<target version>" in npm `overrides`. Then run exactly
+      `npm install --package-lock-only --ignore-scripts --no-audit --no-fund --offline`.
+      Never edit package-lock.json by hand, never remove integrity hashes, change only package.json and
+      package-lock.json.
+   Target version: the highest `fixedVersion` among the package's current advisories that are not MAL-, so
+   one PR clears as much as possible. Set it as `targetVersion` on the finding in the queue step.
+   Keep the current prompt for code findings.
+
+4. Dependency gate: new file src/agents/verify-deps.js, called by src/agents/gatekeeper.js BEFORE the
+   push, whenever the diff touches package.json or package-lock.json. All of these must hold:
+   - package-lock.json is valid JSON;
+   - every registry entry in `packages` that has `resolved` and is not inBundle/link has `integrity`, and
+     entries added or changed compared with the base lockfile resolve to https://registry.npmjs.org/;
+   - a real `npm ci --ignore-scripts --no-audit --no-fund` succeeds in a new temp dir that contains only
+     copies of package.json and package-lock.json (always remove that temp dir afterwards);
+   - for an osv finding, a rescan of that lockfile no longer reports the advisory (id or any alias) for
+     ANY copy of the package, and no MAL- advisory appears that was not in the base lockfile;
+   - a scanner error, parse error or timeout FAILS the check. It must never count as a pass.
+   Run the independent checks concurrently where possible. exec, scanner and temp dir must be injectable
+   for tests. Log event "verify-deps" with {status, checks, reason}.
+   On failure return status `gate-failed` with `issues` that say what to repair, so the next attempt's
+   prompt includes them. Do not use `tests-failed` for this. Nothing is pushed.
+   `tests-failed` has a related bug: it neither reopens the fix step nor ever gives up, so the same commit is
+   gated again on every patrol. Make it retry through Tirion and give up after 2 attempts, like gate-failed.
+   When dependencies were verified, say so in the PR body: installs with npm ci, integrity hashes kept,
+   <advisory> gone on rescan; and list any other advisory still reported for that package. Also fix the stale sentence "This draft needs a human review" (backlog).
+
+5. What must not be auto-fixed (src/patrol.js queue step, because old triage results are cached in the
+   ledger). Mark these needs-human, with the reason, in the decisions and in the ledger's triage result:
+   - a package with any MAL- finding ("malicious: remove it, do not bump it");
+   - a package that has a vulnerable copy bundled inside another package (`inBundle` in the target's
+     package-lock.json): "bundled inside <parent>; upgrade the parent". An override cannot reach it.
+   Do not disturb findings that already have a PR.
+
+6. gate-failed retry (src/shift.js). After a gate-failed result the checkpoint is `finished`, so
+   inspectCheckpoint gives nextNode null; the shift logs "resume ... at step=null" and does not count the
+   next Tirion run toward the cap. Treat it as a retry: log `run` with {retry: n} and count the run. Gate
+   feedback (lastGateIssues) must reach the prompt.
+
+7. Sonar poll (src/agents/gatekeeper.js). After a push to a PR that already exists, project_status can
+   return the previous analysis. Accept a result only when the analysis belongs to the pushed head commit
+   (/api/project_pull_requests/list has each PR's commit.sha); otherwise keep polling.
+
+Tests (node:test, no network, no Docker, temp dirs only): each verify-deps failure and the success case,
+gate-failed feedback reaching the next prompt, tests-failed giving up, the retry being counted, osv range
+selection, bundled and MAL- packages going to needs-human, stale Sonar analysis ignored,
+priming failure not starting Tirion, and the offline npm prompt used only for osv. Keep functions small: the SonarQube gate on this repo must stay green.
+Do not run `npm run shift` or `npm run demo:plug`, and do not touch the real state/ or runs/.
+Do not commit. Finish with `timeout 300 npm test`.

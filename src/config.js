@@ -12,6 +12,11 @@ const number = (name, fallback) => {
   return Number.isFinite(parsed) ? parsed : fallback;
 };
 
+export function validateTirionProfile(profile) {
+  if (profile === 'claude_code') throw new Error('TIRION_PROVIDER_PROFILE=claude_code is forbidden by AGENTS.md');
+  return profile;
+}
+
 export const config = Object.freeze({
   TARGET_REPO: process.env.TARGET_REPO || 'yadnyeshkolte/NodeGoat',
   TARGET_BRANCH: process.env.TARGET_BRANCH || 'master',
@@ -30,6 +35,9 @@ export const config = Object.freeze({
   REPORT_AT: process.env.REPORT_AT || '06:00',
   TZ: process.env.TZ || 'Asia/Kolkata',
   MAX_TIRION_RUNS_PER_SHIFT: number('MAX_TIRION_RUNS_PER_SHIFT', 10),
+  TIRION_PROVIDER_PROFILE: validateTirionProfile(process.env.TIRION_PROVIDER_PROFILE || 'openai_codex'),
+  TIRION_MODEL: process.env.TIRION_MODEL || 'gpt-6.2-sol',
+  TIRION_REASONING_EFFORT: process.env.TIRION_REASONING_EFFORT || 'high',
   TIRION_TIMEOUT_SECONDS: number('TIRION_TIMEOUT_SECONDS', 900),
   PATROL_INTERVAL_MINUTES: number('PATROL_INTERVAL_MINUTES', 30),
   HEARTBEAT_MINUTES: number('HEARTBEAT_MINUTES', 5),

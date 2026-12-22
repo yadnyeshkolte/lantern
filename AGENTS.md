@@ -66,9 +66,10 @@ Model for Omega's LLM steps, set in `.env`:
   so a missing key never kills a 6-hour run.
 
 Driving Tirion headless (this is what the Fixer agent does):
-`tirion --prompt "<task>" --cd <worktree> --build-provider-profile openai_codex --build-base-model gpt-6-luna --format result-json --timeout 900 --prompt-permission-mode fail-on-ask`
-Always pass the model flags: the worktree is a different Tirion workspace, so this repo's
-workspace default (`codex-luna`) does not apply there. Tirion uses only ChatGPT/Codex
+`tirion --prompt "<task>" --cd <worktree> --build-provider-profile openai_codex --build-base-model gpt-6.2-sol --reasoning-effort high --format result-json --timeout 900 --prompt-permission-mode fail-on-ask`
+The Fixer uses `TIRION_PROVIDER_PROFILE`, `TIRION_MODEL` and `TIRION_REASONING_EFFORT`,
+with the defaults shown above. Always pass the flags: the worktree is a different Tirion workspace,
+so this repo's workspace default (`codex-luna`) does not apply there. Tirion uses only ChatGPT/Codex
 (`openai_codex`) or, as a backup, Copilot (`github_copilot`, model `gpt-4.1`). **Never the
 `claude_code` provider.**
 Exit codes: 0 done, 1 failed, 75 provider connection lost (safe to retry),

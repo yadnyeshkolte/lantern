@@ -2,6 +2,13 @@
 
 Short records of choices that aren't obvious from the code. Newest first.
 
+## 2026-12-22: separate npm cache priming from dependency verification
+
+Tirion regenerates the lockfile offline. Lantern primes the cache in a disposable copy, never
+copies the primed manifests back, and verifies the committed files in separate scratch directories.
+The baseline OSV scan distinguishes new malware findings from existing ones; neither an unavailable
+scanner nor a green Sonar gate alone can approve a dependency change.
+
 ## 2026-12-19: every gh call names the target repo explicitly
 Targets are forks. In a fork's clone, `gh pr create` can resolve to the upstream parent
 (OWASP/NodeGoat), and an unattended night could then open PRs on someone else's project. So every

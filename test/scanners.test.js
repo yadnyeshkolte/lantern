@@ -22,6 +22,25 @@ test('OSV fixture emits one finding per vulnerability id with aliases and repo-r
   assert.equal(findings.find((finding) => finding.ruleId === 'GHSA-8r6j-v8pm-fqw3').severity, '9.8');
 });
 
+test('OSV chooses the fixed version for the installed range, including prereleases and gaps', async () => {
+  const ranges = [{ type: 'SEMVER', events: [
+    { introduced: '0' }, { fixed: '1.1.18' }, { introduced: '2.0.0' }, { fixed: '2.1.4' },
+  ] }, { type: 'SEMVER', events: [{ introduced: '3.0.0-rc.2' }, { fixed: '3.0.6' }] },
+  { type: 'SEMVER', events: [{ introduced: '4.0.0' }, { fixed: '5.0.9' }] }];
+  const versions = ['1.1.17', '1.1.18', '2.0.1', '2.1.4', '3.0.0-rc.1', '3.0.0-rc.10', '4.9.2', '5.0.9', 'not-semver'];
+  const packages = versions.map((version) => ({ package: { name: 'brace-expansion', version }, vulnerabilities: [
+    { id: 'GHSA-example', affected: [{ package: { name: 'brace-expansion' }, ranges }] },
+  ] }));
+  const findings = await scanOsv('.', { runner: async () => ({ stdout: JSON.stringify({ results: [{ packages }] }) }) });
+  assert.deepEqual(findings.map((finding) => finding.fixedVersion), ['1.1.18', null, '2.1.4', null, null, '3.0.6', '5.0.9', null, null]);
+});
+
+test('OSV does not accept a failed scanner that produces an empty JSON report', async () => {
+  const runner = async () => { throw Object.assign(new Error('scanner failed'), { code: 1, stdout: '{"results":null}' }); };
+  await assert.rejects(scanOsv('.', { runner }), /without reporting findings/);
+  await assert.rejects(scanOsv('.', { runner: async () => ({ stdout: '{}' }) }), /Invalid OSV report/);
+});
+
 test('gitleaks fixture never returns secret-bearing properties or values', async () => {
   const stdout = await fixture('gitleaks-nodegoat.json');
   const findings = await scanGitleaks('.', { runner: async () => ({ stdout }) });
