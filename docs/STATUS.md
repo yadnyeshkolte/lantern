@@ -2,11 +2,16 @@
 
 Keep this short and current. Any agent: read first, update before you stop.
 
-_Last updated: 2026-12-22 (Tue) IST: Lantern is SUBMITTED. T13 reliability and reporting work is ready for review._
+_Last updated: 2026-12-22 (Tue) IST: Lantern is SUBMITTED. T12, T13 and T14 are on `main`; a second night shift is running._
+
+## Running now
+
+- 🌙 Shift `2026-12-22-night`: started 21:44 IST, ends 04:44 IST on Dec 23; cap 24 Tirion runs, 2 per patrol. Do not edit `src/` or `state/` while it runs. Resume after a crash with the same `--shift-id` (command in docs/RUNBOOK.md). Next: check each new PR by hand, then add the results to the README.
+- Smoke test `2026-12-22-smoke` passed first: adm-zip went through the new gate to NodeGoat PR #16, confirmed from a fresh clone. PRs #9, #10, #11, #13, #14, #15 are closed and requeued; bl, brace-expansion and chownr now go to a human (bundled).
 
 ## Done
 
-- ✅ T13: failed workflows log the failing step; transient Sonar errors retry and gate-only resumes do not spend Tirion runs. Added per-patrol caps, locked/idempotent requeue, shift-ID reports with dependency verification outcomes, and caret-aware dependency targets. No live shift or demo run; SonarQube Cloud verification is pending review.
+- ✅ T13: failed workflows log the failing step; transient Sonar errors retry and gate-only resumes do not spend Tirion runs. Added per-patrol caps, locked/idempotent requeue, shift-ID reports with dependency verification outcomes, and caret-aware dependency targets. Reviewed and pushed (fc2ff94); 88 tests pass and the SonarQube gate on `main` is green.
 
 - ✅ T14: `npm run demo:plug:offline` kills and resumes a real shift with fake integrations and temp-only state. The demo and duplicate-side-effect regression test pass. The live demo remains unchanged; no offline-demo blockers.
 

@@ -62,10 +62,10 @@ injection in NodeGoat.
 
 ## Lantern was written by Tirion
 
-Every file in [`src/`](src/) was written by Tirion (headless, `gpt-6-luna` through the Codex
-profile), one task at a time. Each task is a plain-text brief in [`docs/tirion/`](docs/tirion/),
+Every file in [`src/`](src/) was written by Tirion (headless, through the Codex profile:
+`gpt-6-luna` up to T11, `gpt-6.2-sol` from T12), one task at a time. Each task is a plain-text brief in [`docs/tirion/`](docs/tirion/),
 and [`docs/TIRION_TASKS.md`](docs/TIRION_TASKS.md) lists them all, from T1 (the crash-safe ledger)
-through T11 (retrying failed fixes). The human part was writing the briefs, reviewing the diffs and
+through T13 (pacing the night and retrying the gate). The human part was writing the briefs, reviewing the diffs and
 committing. Tirion also fixed Lantern's own bugs as they showed up, including the dishonest first
 morning report described below.
 
@@ -73,7 +73,7 @@ morning report described below.
 
 Lantern's own code is analysed by SonarQube Cloud on every push to `main`, and the quality gate
 is green ([dashboard](https://sonarcloud.io/summary/new_code?id=yadnyeshkolte_lantern)). CI runs
-the 41 tests on every push to `main` and on every pull request.
+the 88 tests on every push to `main` and on every pull request.
 
 ## Pull the plug
 
@@ -92,8 +92,18 @@ From the real night shift:
 22:53:49  gate fp=56c17f78 → opened https://github.com/yadnyeshkolte/NodeGoat/pull/6
 ```
 
-Try it yourself with `npm run demo:plug`. It starts a short shift, kills it while Tirion is
-mid-fix, restarts it, and prints `PASS` when nothing finished was redone:
+Try it yourself, with no accounts, tokens or Docker:
+
+```
+npm install
+npm run demo:plug:offline
+```
+
+It runs the real shift loop, ledger and checkpoints with a fake Tirion and fake scanners in a temp
+folder, kills the process with `kill -9` in the middle of a fix, restarts it, and prints `PASS` only if
+no finished fix ran twice. It takes a few seconds.
+
+`npm run demo:plug` does the same with the real Tirion, SonarQube and GitHub:
 
 ![npm run demo:plug: kill -9 mid-fix, resume at step=fix, PR #14, PASS](docs/images/pull-the-plug.png)
 
@@ -142,8 +152,11 @@ Six PRs are closed, each with a comment saying what was wrong
 [#11](https://github.com/yadnyeshkolte/NodeGoat/pull/11),
 [#13](https://github.com/yadnyeshkolte/NodeGoat/pull/13),
 [#14](https://github.com/yadnyeshkolte/NodeGoat/pull/14),
-[#15](https://github.com/yadnyeshkolte/NodeGoat/pull/15)). Lantern now installs the lockfile and
-rescans it before opening a dependency PR.
+[#15](https://github.com/yadnyeshkolte/NodeGoat/pull/15)). Before a dependency PR opens, Lantern
+now checks four things: the lockfile is valid, no integrity hash is missing, `npm ci` really installs it,
+and a rescan no longer reports the advisory. Tirion no longer edits the lockfile by hand; it runs npm. We ran
+the new gate on the seven old dependency PRs, and it blocks all seven, including #12, which we had left open.
+The first fix through it is [#16](https://github.com/yadnyeshkolte/NodeGoat/pull/16), which replaces #9.
 
 ## Known limits
 
