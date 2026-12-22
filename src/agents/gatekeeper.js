@@ -136,13 +136,20 @@ async function recordFailure(finding, outcomeStatus, reason, issues, { pr, log, 
   return { fingerprint: finding.fingerprint, ...outcome };
 }
 
+function describeDependencies(finding, verification) {
+  if (!verification) return '';
+  const install = '\n\nDependency verification: installs with `npm ci`; integrity hashes kept.';
+  const advisoryCheck = verification.checks.osv;
+  if (!advisoryCheck) return install;
+  const { remainingAdvisories, introducedAdvisories } = advisoryCheck;
+  const remaining = ` ${finding.ruleId} gone on rescan. Other advisories still reported for ${finding.package}: ${remainingAdvisories.join(', ') || 'none'}.`;
+  const introduced = introducedAdvisories.map((item) => `${item.package}@${item.version} ${item.ruleId}`).join(', ');
+  return `${install}${remaining}${introduced ? ` New advisories this upgrade brings in: ${introduced}. Check these before merging.` : ''}`;
+}
+
 function prBody(finding, projectKey, prNumber, verification, sonarPassed = false) {
   const line = finding.line ?? finding.normalizedLine ?? 'unknown';
-  let dependencySummary = verification ? '\n\nDependency verification: installs with `npm ci`; integrity hashes kept.' : '';
-  if (verification?.checks.osv) {
-    const remaining = verification.checks.osv.remainingAdvisories;
-    dependencySummary += ` ${finding.ruleId} gone on rescan. Other advisories still reported for ${finding.package}: ${remaining.join(', ') || 'none'}.`;
-  }
+  const dependencySummary = describeDependencies(finding, verification);
   const from = (finding.installedVersions ?? [finding.version]).join(', ');
   const warning = finding.breaking ? `\n\nVersion jump ${from} -> ${finding.targetVersion} may contain breaking changes: test before merging.` : '';
   const sonar = sonarPassed ? `\nSonarQube quality gate: passed${verification ? ' (it does not check lockfiles; see dependency verification)' : ''}` : '';

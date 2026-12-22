@@ -2,6 +2,13 @@
 
 Short records of choices that aren't obvious from the code. Newest first.
 
+## 2026-12-23: measure waiting work and separate advisory changes
+
+The final patrol queue measurement supersedes earlier ones, even when it is zero; reports omit
+unmeasured waiting counts. OSV advisory deltas ignore version changes and match aliases within
+package/advisory pairs. Introduced advisories are for human review; new malicious dependencies
+still block using the existing version-specific comparison.
+
 ## 2026-12-22: distinguish gate outages from rejected fixes
 
 A failed workflow checkpoint resumes at the first unfinished node. A completed fix is not rerun

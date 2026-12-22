@@ -41,7 +41,7 @@ test('writes both report formats, escapes HTML and redacts secret values', async
   const md = await readFile(result.markdownPath, 'utf8');
   const html = await readFile(result.htmlPath, 'utf8');
   assert.match(md, /## ❌ Failed/); assert.match(md, /BURNED, rotate it/); assert.doesNotMatch(md, /DO_NOT_LEAK_123/);
-  assert.match(md, /0 queued for the next shift/);
+  assert.doesNotMatch(md, /queued for the next shift/);
   assert.match(html, /&lt;script&gt;/); assert.doesNotMatch(html, /<script>/); assert.doesNotMatch(html, /DO_NOT_LEAK_123/);
   assert.match(html, /href="https:\/\/github\.com\/x\/y\/pull\/12"/);
   assert.match(md, /## 🩹 What went wrong/);
@@ -172,6 +172,45 @@ test('shift events drive failed fixes, current PRs and patrol counts', async () 
   assert.doesNotMatch(md, /9 fixes ready/);
 }));
 
+test('the last queue measurement drives cap and stats lines, even without ledger events for the items', () => temp(async (reportsDir) => {
+  const items = ['set-value', 'shelljs', 'tmp', 'xml2js', 'src/app.js', 'hidden-one', 'hidden-two'].map((name, index) => ({
+    fingerprint: name, ...(index === 4 ? { file: name } : { package: name }), ruleId: 'R1',
+  }));
+  const cap = { event: 'cap-reached', timestamp: '2026-12-20T05:01:00Z', data: { maxRuns: 24 } };
+  const waiting = (items, timestamp) => ({ event: 'queue-waiting', timestamp, data: { count: items.length, items } });
+  const entries = items.map((item) => ({ ...item, steps: { triage: { result: { decision: 'auto-fix' } } } }));
+  const options = { shiftId: 'waiting', startedAt: start, endedAt: end, reportsDir, entries, publish: false };
+  const measured = await writeMorningReport({ ...options, events: [waiting(items.slice(0, 1), start), cap, waiting(items, end)] });
+  const line = 'Hit the cap of 24 Tirion runs at 10:31; 7 auto-fix findings wait for the next shift: set-value, shelljs, tmp, xml2js, src/app.js, +2 more.';
+  const md = await readFile(measured.markdownPath, 'utf8');
+  assert.ok(md.includes(`- ${line}`));
+  assert.match(md, /7 queued for the next shift/);
+  assert.doesNotMatch(md, /hidden-one|hidden-two/);
+  assert.ok((await readFile(measured.htmlPath, 'utf8')).includes(`<li>${line}</li>`));
+
+  const zero = await writeMorningReport({ ...options, events: [cap, waiting(items, start), waiting([], end)] });
+  const zeroMd = await readFile(zero.markdownPath, 'utf8');
+  assert.match(zeroMd, /Hit the cap of 24 Tirion runs at 10:31; 0 auto-fix findings wait for the next shift\./);
+  assert.match(zeroMd, /0 queued for the next shift/);
+
+  const legacy = await writeMorningReport({ ...options, events: [cap] });
+  const legacyMd = await readFile(legacy.markdownPath, 'utf8');
+  assert.match(legacyMd, /Hit the cap of 24 Tirion runs at 10:31\./);
+  assert.doesNotMatch(legacyMd, /for the next shift/);
+}));
+
+test('waiting work without a shift cap still appears in What went wrong', () => temp(async (reportsDir) => {
+  const events = [
+    { event: 'patrol-cap', timestamp: start },
+    { event: 'queue-waiting', timestamp: end, data: { count: 1, items: [{ fingerprint: 'fp', package: 'tmp', ruleId: 'R1' }] } },
+  ];
+  const result = await writeMorningReport({ shiftId: 'waiting-uncapped', startedAt: start, endedAt: end, reportsDir, entries: [], events, publish: false });
+  const md = await readFile(result.markdownPath, 'utf8');
+  assert.match(md, /What went wrong\n- 1 auto-fix finding waits for the next shift: tmp\./);
+  assert.doesNotMatch(md, /Hit the cap/);
+  assert.match(md, /1 queued for the next shift/);
+}));
+
 test('covered findings appear under their PR and in stats', async () => temp(async (reportsDir) => {
   const entries = [
     { fingerprint: 'pr', title: 'Primary', file: 'src/a.js', line: 4, steps: { gate: { result: { status: 'opened', url: 'https://github.com/x/y/pull/12' }, completedAt: '2026-12-20T05:00:00Z' } } },
@@ -257,6 +296,24 @@ test('report counts attempts, gives plain reasons for dependency blocks, and rec
   assert.match(md, /A priming failure — Gave up: npm cache priming failed/);
   assert.match(md, /A timeout — SonarQube quality gate timed out/);
   assert.ok(md.split('\n').slice(0, 5).every((line) => line.length < 115));
+}));
+
+test('the report lists introduced advisories once per verified fix in What went wrong', () => temp(async (reportsDir) => {
+  const qs = [1, 2, 3].map((id) => ({ package: 'qs', version: '6.13.0', ruleId: `GHSA-qs-${id}` }));
+  const verification = (pkg, introducedAdvisories, status = 'passed') => ({
+    event: 'verify-deps', fingerprint: pkg, timestamp: end,
+    data: { status, package: pkg, ruleId: `GHSA-${pkg}`, checks: { osv: { introducedAdvisories } } },
+  });
+  const express = verification('express', qs);
+  const events = [express, express, verification('marked', [{ package: 'marked', version: '1.0.0', ruleId: 'GHSA-new' }]),
+    verification('safe', []), verification('blocked', qs, 'failed'), verification('retried', qs), verification('retried', [])];
+  const result = await writeMorningReport({ shiftId: 'introduced', startedAt: start, endedAt: end, reportsDir, entries: [], events, publish: false });
+  const md = await readFile(result.markdownPath, 'utf8');
+  const wrong = md.split('## 🩹 What went wrong')[1].split('## ✅ Fixed')[0];
+  assert.deepEqual(wrong.split('\n').filter((line) => line.includes('brings in')), [
+    '- The express upgrade clears GHSA-express but brings in 3 new advisories (qs).',
+    '- The marked upgrade clears GHSA-marked but brings in 1 new advisory (marked).',
+  ]);
 }));
 
 test('invalid model output falls back to the template', async () => temp(async (reportsDir) => {

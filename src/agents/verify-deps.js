@@ -75,24 +75,59 @@ function validFinding(finding) {
     && (finding.aliases === undefined || Array.isArray(finding.aliases) && finding.aliases.every((alias) => typeof alias === 'string'));
 }
 
-const advisoryIds = (finding) => [finding.ruleId, ...(finding.aliases ?? [])];
 const maliciousKey = (finding) => JSON.stringify([finding.package, finding.version, finding.ruleId]);
+
+function advisoryKey(findings) {
+  // Collect alias links from both scans before comparing, including indirect matches.
+  const parents = new Map();
+  const root = (id) => {
+    while (parents.has(id)) id = parents.get(id);
+    return id;
+  };
+  for (const { ruleId, aliases } of findings) {
+    for (const alias of aliases ?? []) {
+      const primary = root(ruleId);
+      const other = root(alias);
+      if (primary !== other) parents.set(other, primary);
+    }
+  }
+  return ({ package: pkg, ruleId }) => JSON.stringify([pkg, root(ruleId)]);
+}
+
+function advisoryChanges(current, base, fixedPackage, keyOf) {
+  const baseKeys = new Set(base.map(keyOf));
+  const seen = new Set();
+  const remainingAdvisories = [];
+  const introducedAdvisories = [];
+  // Pick one stable candidate record when aliases or multiple installed versions are reported.
+  const sorted = current.toSorted((a, b) => a.package.localeCompare(b.package)
+    || a.ruleId.localeCompare(b.ruleId) || a.version.localeCompare(b.version));
+  for (const item of sorted) {
+    const key = keyOf(item);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (!baseKeys.has(key)) introducedAdvisories.push({ package: item.package, version: item.version, ruleId: item.ruleId });
+    else if (item.package === fixedPackage) remainingAdvisories.push(item.ruleId);
+  }
+  return { remainingAdvisories, introducedAdvisories };
+}
 
 async function verifyAdvisories(finding, lockText, baseText, options) {
   const [currentScan, baseScan] = await Promise.allSettled([scanLock(lockText, options), scanLock(baseText, options)]);
   if (currentScan.status === 'rejected') throw currentScan.reason;
   if (baseScan.status === 'rejected') throw baseScan.reason;
   const current = currentScan.value;
-  const baseMalicious = new Set(baseScan.value.filter(isMalicious).map(maliciousKey));
+  const base = baseScan.value;
+  const baseMalicious = new Set(base.filter(isMalicious).map(maliciousKey));
   const newMalicious = current.filter((item) => isMalicious(item) && !baseMalicious.has(maliciousKey(item)));
-  const forPackage = current.filter((item) => item.package === finding.package);
-  const ids = new Set(advisoryIds(finding));
-  const remaining = forPackage.filter((item) => advisoryIds(item).some((id) => ids.has(id)));
+  const keyOf = advisoryKey([...base, ...current, finding]);
+  const target = keyOf(finding);
+  const remaining = current.filter((item) => keyOf(item) === target);
   const issues = [];
   if (remaining.length) issues.push(`Clear ${finding.ruleId} from every copy of ${finding.package}; still reported at ${[...new Set(remaining.map((item) => item.version))].join(', ')}`);
   if (newMalicious.length) issues.push(`Remove new malicious dependencies: ${newMalicious.map((item) => `${item.package}@${item.version} (${item.ruleId})`).join(', ')}`);
   if (issues.length) throw new Error(issues.join('; '));
-  return { remainingAdvisories: [...new Set(forPackage.map((item) => item.ruleId))].sort((a, b) => Number(a > b) - Number(a < b)) };
+  return advisoryChanges(current, base, finding.package, keyOf);
 }
 
 function parseLocks(lockText, baseText) {

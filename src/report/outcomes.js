@@ -45,22 +45,20 @@ function summarizeFailure(event, entry) {
 }
 
 function countAttempts(events) {
-  const attempted = new Set();
   const started = new Set();
   let attempts = 0;
   let runs = 0;
   for (const event of events) {
     const fp = event.fingerprint;
     if (!fp) continue;
-    if (isFixStart(event)) { started.add(fp); attempted.add(fp); attempts++; runs++; }
+    if (isFixStart(event)) { started.add(fp); attempts++; runs++; }
     if (event.event !== 'fix') continue;
-    attempted.add(fp);
     const wasLogged = started.delete(fp);
     if (!wasLogged) attempts++;
     if (event.data?.tirionStarted === false) runs -= Number(wasLogged);
     else if (!wasLogged) runs++;
   }
-  return { attempted, attempts, runs };
+  return { attempts, runs };
 }
 
 function isFailure(event, status) {
@@ -88,11 +86,23 @@ function blockedReason(data) {
     || firstLine(data.reason) || 'No reason recorded';
 }
 
+function introducedWarning(data, entry) {
+  const advisories = data?.checks?.osv?.introducedAdvisories;
+  if (data?.status !== 'passed' || !advisories?.length) return [];
+  const label = data.package ?? entry.package ?? titleOf(entry);
+  const advisory = data.ruleId ?? entry.ruleId;
+  const packages = [...new Set(advisories.map((item) => item.package))].join(', ');
+  const count = advisories.length;
+  return [`The ${label} upgrade clears ${advisory} but brings in ${count} new ${count === 1 ? 'advisory' : 'advisories'} (${packages}).`];
+}
+
 export function dependencyOutcomes(events, byFp) {
   const verified = new Set();
   const blocked = [];
+  const latest = new Map();
   for (const { event, fingerprint, data } of events) {
     if (event !== 'verify-deps') continue;
+    latest.set(fingerprint, data);
     if (data?.status === 'passed') verified.add(fingerprint);
     if (data?.status !== 'failed') continue;
     const entry = byFp.get(fingerprint) ?? {};
@@ -100,5 +110,6 @@ export function dependencyOutcomes(events, byFp) {
     const advisory = data.ruleId ?? entry.ruleId;
     blocked.push(`Dependency gate blocked ${label}${advisory ? ` (${advisory})` : ''}: ${blockedReason(data)}`);
   }
-  return { verified: verified.size, blocked };
+  const introduced = [...latest].flatMap(([fp, data]) => introducedWarning(data, byFp.get(fp) ?? {}));
+  return { verified: verified.size, blocked, introduced };
 }

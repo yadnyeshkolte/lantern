@@ -13,6 +13,7 @@ const unchanged = { version: '1.0.0', resolved: 'https://mirror.example/old.tgz'
 const manifest = '{"dependencies":{"child":"1.2.3"}}';
 const unaffected = { package: 'child', version: '1.2.3', ruleId: 'GHSA-unrelated' };
 const historicalMal = { package: 'old', version: '1.0.0', ruleId: 'MAL-old' };
+const newQs = { package: 'qs', version: '6.13.0', ruleId: 'GHSA-qs' };
 const base = JSON.stringify({ packages: { 'node_modules/old': unchanged } });
 const valid = JSON.stringify({ packages: {
   '': {}, 'node_modules/child': registryEntry, 'node_modules/old': unchanged,
@@ -20,7 +21,7 @@ const valid = JSON.stringify({ packages: {
   'node_modules/linked': { resolved: 'packages/linked', link: true },
 } });
 
-async function fixture(run, { lock = valid, baseLock = base, installError, current = [unaffected, historicalMal], scan } = {}) {
+async function fixture(run, { lock = valid, baseLock = base, installError, baseline = [unaffected, historicalMal], current = [unaffected, historicalMal], scan } = {}) {
   const root = await mkdtemp(join(tmpdir(), 'lantern-verify-test-'));
   const calls = [];
   const options = { worktree: root, baseRef: 'base', tempRoot: root,
@@ -49,7 +50,7 @@ async function fixture(run, { lock = valid, baseLock = base, installError, curre
       assert.deepEqual(await readdir(directory), ['package-lock.json']);
       const text = await readFile(join(directory, 'package-lock.json'), 'utf8');
       if (scan) return scan(text, options, directory);
-      return text === baseLock ? [historicalMal] : current;
+      return text === baseLock ? baseline : current;
     },
   };
   try { await run(options, calls); assert.deepEqual(await readdir(root), []); }
@@ -61,10 +62,34 @@ test('dependency verification uses isolated copies and lists remaining advisorie
   assert.equal(result.status, 'passed');
   assert.deepEqual(result.checks, {
     lockfile: { status: 'passed' }, integrity: { status: 'passed' },
-    'npm ci': { status: 'passed' }, osv: { status: 'passed', remainingAdvisories: ['GHSA-unrelated'] },
+    'npm ci': { status: 'passed' }, osv: { status: 'passed', remainingAdvisories: ['GHSA-unrelated'], introducedAdvisories: [] },
   });
   assert.equal(calls.filter(([cmd]) => cmd === 'scan').length, 2);
 }));
+
+test('advisory deltas compare each package across versions and aliases, and deduplicate across installed copies', () => {
+  const childNew = { ...unaffected, ruleId: 'GHSA-new' };
+  const otherNew = { ...childNew, package: 'new-child' };
+  const baseline = [
+    { ...unaffected, version: '1.0.0' },
+    { ...unaffected, ruleId: 'CVE-existing', aliases: ['OSV-existing'] },
+    { ...newQs, ruleId: 'GHSA-other', version: '6.12.0' },
+  ];
+  const current = [
+    { ...newQs, ruleId: 'GHSA-other' }, newQs, otherNew, childNew, unaffected,
+    { ...childNew, version: '1.2.4' }, { ...childNew, ruleId: 'OSV-new', aliases: ['GHSA-new'] },
+    { ...unaffected, ruleId: 'GHSA-existing', aliases: ['CVE-existing'] },
+    { ...unaffected, ruleId: 'OSV-existing' },
+  ];
+  return fixture(async (options) => {
+    const result = await verifyDeps(finding, options);
+    assert.equal(result.status, 'passed');
+    assert.deepEqual(result.checks.osv, {
+      status: 'passed', remainingAdvisories: ['GHSA-existing', 'GHSA-unrelated'],
+      introducedAdvisories: [childNew, otherNew, newQs],
+    });
+  }, { current, baseline });
+});
 
 const withEntry = (entry) => JSON.stringify({ packages: { 'node_modules/child': entry } });
 
@@ -85,6 +110,7 @@ for (const [label, setup, message] of [
   ['remaining advisory on an older copy', { current: [{ ...unaffected, ruleId: finding.ruleId, version: '0.8.0' }] }, /still reported at 0.8.0/],
   ['alias match', { current: [{ ...unaffected, aliases: ['CVE-child'] }] }, /Clear GHSA-child from every copy/],
   ['new malicious dependency', { current: [{ ...historicalMal, ruleId: 'MAL-new' }] }, /Remove new malicious dependencies.*MAL-new/],
+  ['malicious dependency on a changed version', { current: [{ ...historicalMal, version: '2.0.0' }] }, /Remove new malicious dependencies.*old@2.0.0/],
   ['scanner error on the base', { scan: async (text) => { if (text === base) throw new Error('scanner unavailable'); return []; } }, /scanner unavailable/],
   ['scanner parse error', { scan: (_text, _options, dir) => scanOsv(dir, { runner: async () => ({ stdout: '{bad-json' }) }) }, /osv:/],
   ['scanner schema error', { scan: async () => [{ package: 'child' }] }, /Invalid OSV findings/],
@@ -103,7 +129,7 @@ test('dependency verification fails closed on OSV timeout', () => fixture(async 
   assert.match(result.reason, /OSV lockfile scan timed out/);
 }));
 
-test('an existing PR body reports what dependency verification actually checked', () => fixture(async (options, calls) => {
+const checkPr = (introduced) => fixture(async (options, calls) => {
   const previous = process.env.LANTERN_STATE_DIR;
   // Keep the gate ledger outside the verifier's temporary directory assertion.
   const ledger = await mkdtemp(join(tmpdir(), 'lantern-verify-pr-'));
@@ -132,12 +158,23 @@ test('an existing PR body reports what dependency verification actually checked'
     const edit = calls.findLast(([, cmd, verb]) => cmd === 'pr' && verb === 'edit');
     assert.match(edit.at(-1), /SonarQube quality gate: passed \(it does not check lockfiles; see dependency verification\)/);
     assert.match(edit.at(-1), /Version jump 0\.2\.0 -> 0\.5\.1 may contain breaking changes: test before merging\./);
-    assert.match(edit.at(-1), /installs with `npm ci`; integrity hashes kept\. GHSA-child gone on rescan\. Other advisories still reported for child: GHSA-unrelated/);
+    const remaining = introduced.length ? 'none' : 'GHSA-unrelated';
+    assert.ok(edit.at(-1).includes(`installs with \`npm ci\`; integrity hashes kept. GHSA-child gone on rescan. Other advisories still reported for child: ${remaining}.`));
+    if (introduced.length) {
+      assert.match(edit.at(-1), /New advisories this upgrade brings in: qs@6\.13\.0 GHSA-qs, qs@6\.13\.0 GHSA-qs-extra\. Check these before merging\./);
+    } else assert.doesNotMatch(edit.at(-1), /New advisories this upgrade/);
     assert.doesNotMatch(edit.at(-1), /This draft/);
-    assert.equal(events.find((event) => event.event === 'verify-deps').data.status, 'passed');
+    const verified = events.find((event) => event.event === 'verify-deps').data;
+    assert.equal(verified.status, 'passed');
+    assert.deepEqual(verified.checks.osv.introducedAdvisories, introduced);
   } finally {
     if (previous === undefined) delete process.env.LANTERN_STATE_DIR;
     else process.env.LANTERN_STATE_DIR = previous;
     await rm(ledger, { recursive: true, force: true });
   }
-}));
+}, { current: introduced.length ? introduced : [unaffected] });
+
+const prAdvisories = [newQs, { ...newQs, ruleId: 'GHSA-qs-extra' }];
+for (const introduced of [[], prAdvisories]) {
+  test(`an existing PR body reports what dependency verification checked (${introduced.length} new advisories)`, () => checkPr(introduced));
+}

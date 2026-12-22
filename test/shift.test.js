@@ -4,6 +4,7 @@ import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseShiftArgs, runShift } from '../src/shift.js';
+import { drainQueue } from '../src/shift-finding.js';
 import { markStep, upsertFinding } from '../src/ledger.js';
 import { runOrResume } from '../src/workflow.js';
 
@@ -240,6 +241,12 @@ test('patrol cap spreads work and counts retries, independent of the shift cap',
   assert.equal(state.tirionRuns, 3);
   assert.equal(events.filter((event) => event.event === 'patrol-cap').length, 1);
   assert.ok(events.some((event) => event.event === 'cap-reached'));
+  const waiting = events.filter((event) => event.event === 'queue-waiting');
+  assert.equal(waiting.length, state.patrols);
+  for (const { data } of waiting) {
+    assert.equal(data.count, 2);
+    assert.deepEqual(data.items.map((item) => item.fingerprint), ['two', 'three']);
+  }
 }));
 
 test('patrol cap logs once when the last eligible fix spends the final slot', () => tempShift(async (_dir, events, common) => {
@@ -250,13 +257,50 @@ test('patrol cap logs once when the last eligible fix spends the final slot', ()
 
 test('--once ignores the patrol default but honors an explicit --max-per-patrol', () => tempShift(async (_dir, events, common) => {
   const calls = [];
-  const options = { ...common, scout: async () => ['a', 'b', 'c'].map((fp) => finding(fp, 'sonar', null)),
+  const options = { ...common, scout: async () => ['a', 'b', 'c'].map((fp) => ({ ...finding(fp, 'sonar', null), file: 'app.js', ruleId: 'S1' })),
     runOrResume: async ({ fingerprint }) => calls.push(fingerprint) };
   assert.equal((await runShift({ ...options, ...parseShiftArgs(['--once', '--shift-id', 'uncapped-once']) })).tirionRuns, 3);
   assert.equal((await runShift({ ...options, ...parseShiftArgs(['--once', '--shift-id', 'capped-once', '--max-per-patrol', '1']) })).tirionRuns, 1);
   assert.deepEqual(calls, ['a', 'b', 'c', 'a']);
   assert.equal(events.filter((event) => event.event === 'patrol-cap').length, 1);
+  assert.ok(!events.some((event) => event.event === 'cap-reached'));
+  assert.deepEqual(events.filter((event) => event.event === 'queue-waiting').map(({ data }) => data), [
+    { count: 0, items: [] },
+    { count: 2, items: ['b', 'c'].map((fingerprint) => ({ fingerprint, file: 'app.js', ruleId: 'S1' })) },
+  ]);
   await assert.rejects(runShift({ ...options, ...parseShiftArgs(['--once', '--max-per-patrol', 'NaN']) }), /non-negative integer/);
+}));
+
+test('a stopping patrol logs only runnable findings it did not reach', () => tempShift(async (dir, events, common) => {
+  await setupFailedFinding(dir, 'gave-up', 2, false);
+  process.env.LANTERN_STATE_DIR = join(dir, 'state');
+  await upsertFinding({ fingerprint: 'done' });
+  await markStep('done', 'gate', { status: 'opened' });
+  await upsertFinding({ fingerprint: 'covered', status: 'covered' });
+  await markStep('covered', 'gate', { status: 'covered' });
+  const queue = ['first', 'done', 'covered', 'gave-up', 'last'].map((id) => finding(id, 'osv', id));
+  const ran = [];
+  await drainQueue(queue, { ...common, stateRoot: process.env.LANTERN_STATE_DIR, state: { tirionRuns: 0 }, maxPerPatrol: 10,
+    stopping: () => ran.length > 0, setActive: () => {}, save: async () => {}, runOrResume: async ({ fingerprint }) => ran.push(fingerprint) });
+  assert.deepEqual(ran, ['first']);
+  assert.deepEqual(events.filter((event) => event.event === 'queue-waiting').map(({ data }) => data), [
+    { count: 1, items: [{ fingerprint: 'last', package: 'last', ruleId: 'last' }] },
+  ]);
+}));
+
+test('a later gate-only run can cover a finding held back by the cap', () => tempShift(async (dir, events, common) => {
+  await upsertFinding({ fingerprint: 'gate-only' });
+  await markStep('gate-only', 'fix', { status: 'fixed' });
+  const queue = ['held', 'gate-only'].map((id) => finding(id, 'sonar', null));
+  const ran = [];
+  await drainQueue(queue, { ...common, stateRoot: dir, state: { tirionRuns: 0 }, maxPerPatrol: 0,
+    stopping: () => false, setActive: () => {}, save: async () => {}, runOrResume: async ({ fingerprint }) => {
+      ran.push(fingerprint);
+      await upsertFinding({ fingerprint: 'held', status: 'covered' });
+      await markStep('held', 'gate', { status: 'covered' });
+    } });
+  assert.deepEqual(ran, ['gate-only']);
+  assert.deepEqual(events.find((event) => event.event === 'queue-waiting').data, { count: 0, items: [] });
 }));
 
 test('multiline patrol exceptions log only the first line', () => tempShift(async (_dir, events, common) => {

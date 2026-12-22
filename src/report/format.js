@@ -8,11 +8,12 @@ export function buildSections({ shiftId, startedAt, endedAt, entries, olderNeeds
   const shiftGateFingerprints = new Set(events.filter((event) => event.event === 'gate' && event.data?.number && ['opened', 'pr-opened'].includes(event.data?.status)).map((event) => event.fingerprint));
   const fixed = entries.filter((entry) => shiftGateFingerprints.has(entry.fingerprint));
   const earlierWaiting = entries.filter((entry) => ['opened', 'pr-opened'].includes(getGate(entry)?.status) && !shiftGateFingerprints.has(entry.fingerprint));
-  const { attempted, attempts, failed, gaveUp, runs: inferredRuns } = fixOutcomes([...events, ...outcomes].sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp)), byFp);
+  const { attempts, failed, gaveUp, runs: inferredRuns } = fixOutcomes([...events, ...outcomes].sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp)), byFp);
   const dependency = dependencyOutcomes(events, byFp);
   const needs = entries.filter((entry) => getDecision(entry)?.decision === 'needs-human');
   const skipped = entries.filter((entry) => getDecision(entry)?.decision === 'skip');
-  const queued = entries.filter((entry) => getDecision(entry)?.decision === 'auto-fix' && !entry.steps?.fix?.result && !getGate(entry) && !attempted.has(entry.fingerprint));
+  const lastQueue = events.findLast((event) => event.event === 'queue-waiting')?.data;
+  const waiting = Number.isInteger(lastQueue?.count) ? lastQueue : null;
   const groups = groupNeeds(needs);
   const olderGroups = groupNeeds(olderNeedsHuman);
   const allGroups = groupNeeds([...needs, ...olderNeedsHuman]);
@@ -25,7 +26,7 @@ export function buildSections({ shiftId, startedAt, endedAt, entries, olderNeeds
   const urgent = [secretCount ? `${secretCount} leaked secret${secretCount === 1 ? '' : 's'} (rotate ${secretCount === 1 ? 'it' : 'them'})` : '', maliciousCount ? `${maliciousCount} malicious package${maliciousCount === 1 ? '' : 's'} (remove ${maliciousCount === 1 ? 'it' : 'them'})` : ''].filter(Boolean).join(', ');
   const patrol = lines.length ? lines.join('\n') : 'No patrol events recorded.';
   const covered = entries.filter((entry) => entry.status === 'covered');
-  const wentWrong = buildWhatWentWrong(events, entries, targetTestCommand, queued.length, failed, dependency);
+  const wentWrong = [...queueNotice(events, waiting), ...buildWhatWentWrong(events, entries, targetTestCommand, failed, dependency)];
   const lastPatrol = [...events].reverse().find((event) => event.event === 'patrol');
   const patrolSummary = lastPatrol ? `${lastPatrol.data?.findings ?? 0} findings on patrol (${lastPatrol.data?.queue ?? 0} auto-fixable)` : `${entries.length} findings checked`;
   const problems = failed.length || dependency.blocked.length;
@@ -45,8 +46,9 @@ export function buildSections({ shiftId, startedAt, endedAt, entries, olderNeeds
   const waitingText = earlierWaiting.length ? `\n\nStill waiting for review from earlier shifts: ${earlierWaiting.map((entry) => `#${getGate(entry)?.number ?? 'unknown'}`).join(', ')}` : '';
   const needsText = needs.length ? formatNeeds(groups, shiftId) : olderNeedsHuman.length ? `Nothing new needs you tonight; ${olderNeedsHuman.length} older items from earlier shifts still do.\n\n${formatNeeds(olderGroups, shiftId)}` : formatNeeds(groups, shiftId);
   const failedText = failed.length ? failed.map((entry) => `- ${titleOf(entry)} — ${entry.failureReason}${entry.willRetry ? ' — will be retried next shift' : ''}`).join('\n') : 'No failures tonight.';
-  const stats = `Patrolled ${duration} · ${patrolSummary} · ${fixed.length} fixed · ${needs.length} for you${olderNeedsHuman.length ? ` (${olderNeedsHuman.length} older)` : ''} · ${attempts} fix attempts · ${failed.length} failed · ${gaveUp} gave up · ${skipped.length} skipped · ${queued.length} queued for the next shift · ${covered.length} covered`;
-  return { shiftId, header, handover, summary, patrol, fixedText, waitingText, needsText, failedText, stats, fixed, earlierWaiting, covered, needs, olderNeedsHuman, failed, skipped, queued, groups, olderGroups, lines, wentWrong, hours, tirionRuns: runs };
+  const queueStat = waiting ? ` · ${waiting.count} queued for the next shift` : '';
+  const stats = `Patrolled ${duration} · ${patrolSummary} · ${fixed.length} fixed · ${needs.length} for you${olderNeedsHuman.length ? ` (${olderNeedsHuman.length} older)` : ''} · ${attempts} fix attempts · ${failed.length} failed · ${gaveUp} gave up · ${skipped.length} skipped${queueStat} · ${covered.length} covered`;
+  return { shiftId, header, handover, summary, patrol, fixedText, waitingText, needsText, failedText, stats, fixed, earlierWaiting, covered, needs, olderNeedsHuman, failed, skipped, groups, olderGroups, lines, wentWrong, hours, tirionRuns: runs };
 }
 
 export function renderMarkdown(section) {
@@ -98,7 +100,21 @@ function formatNeeds(groups, shiftId) {
     return `### ${name}\n${shown.map((line) => `- ${line}`).join('\n')}`;
   }).filter(Boolean).join('\n\n') || 'Nothing needs a human tonight.';
 }
-function buildWhatWentWrong(events, entries, command, queuedCount, failed, dependency) {
+function waitingSummary({ count, items = [] }) {
+  const shown = items.slice(0, 5).map((item) => safe(item.package ?? item.file ?? item.ruleId ?? item.fingerprint));
+  if (count > 5) shown.push(`+${count - 5} more`);
+  const subject = count === 1 ? 'finding waits' : 'findings wait';
+  return `${count} auto-fix ${subject} for the next shift${shown.length ? `: ${shown.join(', ')}` : ''}`;
+}
+
+function queueNotice(events, waiting) {
+  const cap = events.find((event) => event.event === 'cap-reached');
+  if (!cap) return waiting?.count > 0 ? [`${waitingSummary(waiting)}.`] : [];
+  const reached = `Hit the cap of ${cap.data?.maxRuns ?? '?'} Tirion runs at ${formatTime(cap.timestamp)}`;
+  return [waiting ? `${reached}; ${waitingSummary(waiting)}.` : `${reached}.`];
+}
+
+function buildWhatWentWrong(events, entries, command, failed, dependency) {
   const lines = [];
   const byFp = new Map(entries.map((entry) => [entry.fingerprint, entry]));
   const coveredGroups = new Map();
@@ -116,7 +132,6 @@ function buildWhatWentWrong(events, entries, command, queuedCount, failed, depen
       restart = null;
     } else if (event.event === 'finding-error') lines.push(`Finding error${event.data?.step ? ` at ${event.data.step}` : ''}: ${firstLine(event.data?.message ?? event.data?.reason) || 'unknown error'}.`);
     else if (event.event === 'scanner-error') lines.push(`Scanner error: ${firstLine(event.data?.message) || 'unknown error'}.`);
-    else if (event.event === 'cap-reached' && !lines.some((line) => line.startsWith('Hit the cap'))) lines.push(`Hit the cap of ${event.data?.maxRuns ?? '?'} Tirion runs at ${formatTime(event.timestamp)}; ${queuedCount} auto-fix findings wait for the next shift.`);
     else if (event.event === 'covered') {
       const entry = byFp.get(event.fingerprint); const gate = getGate(entry ?? {}); const key = `${gate?.coveredBy ?? ''}|${gate?.url ?? ''}`;
       if (!emitted.has(key) && coveredGroups.has(key)) { emitted.add(key); const pr = /\/pull\/(\d+)/.exec(gate?.url ?? ''); lines.push(`PR #${pr?.[1] ?? '?'} also fixes ${coveredGroups.get(key)} findings on the same lines (one Sonar finding per line).`); }
@@ -124,7 +139,7 @@ function buildWhatWentWrong(events, entries, command, queuedCount, failed, depen
     lastEvent = event;
   }
   if (failed.length) lines.push(`${failed.length} unresolved fix${failed.length === 1 ? '' : 'es'}: ${failed.map((entry) => entry.package ?? titleOf(entry)).join(', ')}.`);
-  lines.push(`Dependency gate: ${dependency.verified} verified, ${dependency.blocked.length} blocked.`, ...dependency.blocked);
+  lines.push(`Dependency gate: ${dependency.verified} verified, ${dependency.blocked.length} blocked.`, ...dependency.blocked, ...dependency.introduced);
   lines.push(command ? `Configured target test command: ${command}.` : "No target test suite was configured; the gate checks changed JavaScript syntax and waits for SonarQube.");
   return lines;
 }
