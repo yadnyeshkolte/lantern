@@ -1,10 +1,11 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { fileURLToPath } from 'node:url';
 import { compareVersions } from '../versions.js';
 
 export const isMalicious = (finding) => finding.ruleId?.startsWith('MAL-');
 
-function fixedWithinRange(events, installed) {
+function affectedEvent(events, installed) {
   if (compareVersions(installed, installed) === null) return null;
   let affected = false;
   for (const event of events) {
@@ -15,19 +16,24 @@ function fixedWithinRange(events, installed) {
     const end = event.fixed ?? event.last_affected ?? event.limit;
     if (!end) continue;
     const order = compareVersions(installed, end);
-    if (affected && order !== null && (order < 0 || order === 0 && event.last_affected)) return event.fixed ?? null;
+    if (affected && order !== null && (order < 0 || order === 0 && event.last_affected)) return event;
     affected = false;
   }
-  return null;
+  return affected ? {} : null;
+}
+
+export function affectsVersion(ranges, version) {
+  return ranges.some((events) => affectedEvent(events, version) !== null);
 }
 
 const execFileAsync = promisify(execFile);
+const script = fileURLToPath(new URL('../../scripts/scan-osv.sh', import.meta.url));
 
 export async function scanOsv(directory, { runner = execFileAsync, timeout = 180_000, signal } = {}) {
   let stdout;
   let reportedVulnerabilities = false;
   try {
-    ({ stdout } = await runner('bash', ['scripts/scan-osv.sh', directory], { maxBuffer: 32 * 1024 * 1024, timeout, signal }));
+    ({ stdout } = await runner('bash', [script, directory], { maxBuffer: 32 * 1024 * 1024, timeout, signal }));
   } catch (error) {
     if (!error.stdout || ![1, '1'].includes(error.code) || error.killed || error.signal) throw error;
     stdout = error.stdout;
@@ -60,14 +66,15 @@ function normalizeFinding(item, vulnerability, source) {
   if (!ruleId || !name || !version) throw new Error('Invalid OSV report: incomplete vulnerability');
   const malicious = ruleId.startsWith('MAL-');
   const group = item.groups?.find((entry) => entry.ids?.includes(ruleId));
-  const ranges = (vulnerability.affected ?? []).filter((entry) => entry.package?.name === name)
-    .flatMap((entry) => entry.ranges ?? []);
-  const fixedVersion = ranges.filter((range) => range.type !== 'GIT')
-    .map((range) => fixedWithinRange(range.events ?? [], version)).find(Boolean);
+  const affected = (vulnerability.affected ?? []).filter((entry) => entry.package?.name === name);
+  const affectedVersions = affected.flatMap((entry) => entry.versions ?? []);
+  const affectedRanges = affected.flatMap((entry) => entry.ranges ?? [])
+    .filter((range) => range.type !== 'GIT').map((range) => range.events ?? []);
+  const fixedVersion = affectedRanges.map((events) => affectedEvent(events, version)?.fixed).find(Boolean);
   return {
     tool: 'osv', ruleId, aliases: vulnerability.aliases ?? [], severity: malicious ? 'MALICIOUS' : (group?.max_severity || 'UNKNOWN'),
     title: vulnerability.summary || vulnerability.details || (malicious ? 'Malicious package' : ruleId),
     file: (source?.path ?? null)?.replace(/^\/src\//, ''), line: null, package: name, version,
-    fixedVersion: fixedVersion ?? null, url: vulnerability.references?.[0]?.url ?? null,
+    fixedVersion: fixedVersion ?? null, affectedRanges, affectedVersions, url: vulnerability.references?.[0]?.url ?? null,
   };
 }

@@ -92,6 +92,39 @@ test('red gate returns sanitized Sonar issues and leaves the step open', () => f
   assert.equal(await isStepDone(item.fingerprint, 'gate'), false);
 }));
 
+test('transient Sonar network, timeout, 429 and 5xx errors back off without logging credentials', () => fixture(async (worktree) => {
+  const item = finding(); await upsertFinding(item);
+  const h = harness();
+  const events = []; const delays = [];
+  const errors = [new TypeError(`failed to fetch ${cfg.SONAR_TOKEN}`), new DOMException('timeout', 'TimeoutError'), 429, 503];
+  const fetch = async (url, { signal }) => {
+    assert.ok(signal instanceof AbortSignal);
+    if (!errors.length) return h.fetch(url);
+    const error = errors.shift();
+    if (typeof error === 'number') return { ok: false, status: error };
+    throw error;
+  };
+  const result = await gatekeep(item, { worktree, baseBranch: 'main', config: cfg, exec: h.exec, fetch,
+    log: async (event) => events.push(event), sleep: async (ms) => delays.push(ms) });
+  assert.equal(result.status, 'opened');
+  const retries = events.filter((event) => event.event === 'gate-retry');
+  assert.deepEqual(retries.map(({ data }) => data.reason), ['SonarQube network error', 'SonarQube request timed out', 'SonarQube returned HTTP 429', 'SonarQube returned HTTP 503']);
+  assert.deepEqual(delays, [5000, 10000, 15000, 15000]);
+  assert.doesNotMatch(JSON.stringify(events), /token/);
+}));
+
+test('Sonar 401 and 403 fail immediately and never ready the PR', async () => {
+  for (const status of [401, 403]) await fixture(async (worktree) => {
+    const item = finding(); await upsertFinding(item);
+    const h = harness();
+    const fetch = async (url) => url.pathname.endsWith('/list') ? h.fetch(url) : { ok: false, status };
+    await assert.rejects(gatekeep(item, { worktree, baseBranch: 'main', config: cfg, exec: h.exec, fetch,
+      sleep: async () => assert.fail('authorization failure was retried') }), new RegExp(`authorization failed \\(HTTP ${status}\\)`));
+    assert.equal(await isStepDone(item.fingerprint, 'gate'), false);
+    assert.ok(!h.calls.some((call) => call[2] === 'ready'));
+  });
+});
+
 test('quality gate timeout returns retry-later', () => fixture(async (worktree) => {
   const item = finding(); await upsertFinding(item);
   const h = harness({ sonar: Array.from({ length: 50 }, () => ({ projectStatus: { status: 'NONE' } })) });
@@ -99,6 +132,19 @@ test('quality gate timeout returns retry-later', () => fixture(async (worktree) 
   try {
     const result = await gatekeep(item, { worktree, baseBranch: 'main', config: cfg, exec: h.exec, fetch: h.fetch, sleep: async (ms) => { now += ms; } });
     assert.equal(result.status, 'retry-later');
+  } finally { Date.now = originalNow; }
+}));
+
+test('repeated Sonar transient failures stay inside the 20-minute polling limit', () => fixture(async (worktree) => {
+  const item = finding(); await upsertFinding(item);
+  const h = harness();
+  const originalNow = Date.now; let now = 0; Date.now = () => now;
+  try {
+    const result = await gatekeep(item, { worktree, baseBranch: 'main', config: cfg, exec: h.exec,
+      fetch: async () => ({ status: 503, ok: false }), sleep: async (ms) => { now += ms; } });
+    assert.equal(result.status, 'retry-later');
+    assert.equal(now, 20 * 60_000);
+    assert.ok(!h.calls.some((call) => call[2] === 'ready'));
   } finally { Date.now = originalNow; }
 }));
 

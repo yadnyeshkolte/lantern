@@ -100,7 +100,7 @@ mid-fix, restarts it, and prints `PASS` when nothing finished was redone:
 ## The morning report
 
 The Night Clerk leaves a handover as a GitHub issue, a one-page HTML dashboard
-(`reports/<date>.html`) and a Discord message with a short voice note. The first five lines are
+(`reports/<shift-id>.html`) and a Discord message with a short voice note. The first five lines are
 the whole story; the rest is detail. It always says what went wrong.
 
 ![Morning report dashboard for the 2026-12-20 night shift](docs/images/morning-report.png)
@@ -142,20 +142,17 @@ Six PRs are closed, each with a comment saying what was wrong
 [#11](https://github.com/yadnyeshkolte/NodeGoat/pull/11),
 [#13](https://github.com/yadnyeshkolte/NodeGoat/pull/13),
 [#14](https://github.com/yadnyeshkolte/NodeGoat/pull/14),
-[#15](https://github.com/yadnyeshkolte/NodeGoat/pull/15)). A dependency gate that installs the lockfile and
-rescans it before any PR opens is being added now.
+[#15](https://github.com/yadnyeshkolte/NodeGoat/pull/15)). Lantern now installs the lockfile and
+rescans it before opening a dependency PR.
 
 ## Known limits
 
-- **One shift makes at most 10 Tirion runs** (`MAX_TIRION_RUNS_PER_SHIFT`). Findings past the cap wait for
-  the next shift, and the report says how many are waiting.
+- **Default limits are 2 Tirion runs per patrol and 10 per shift.** Work beyond the patrol cap
+  waits for the next patrol. Resuming a gate does not spend a Tirion run.
 - **Fixes are syntax-checked (`node --check`) and gated by SonarQube**, but the target's own test
   suite is not run. A human reviews every PR.
-- **A network error while polling the gate is not logged yet.** In one demo run the gate step
-  failed with `fetch failed` and its PR stayed a draft, though its SonarQube check had passed. This
-  is next in [`docs/TIRION_TASKS.md`](docs/TIRION_TASKS.md).
-- **Report files are named by date**, so a second shift on the same day replaces the first one's
-  `reports/<date>.*` (the GitHub issue is kept). Also in the task list.
+- **SonarQube does not check lockfiles.** Lantern verifies dependency fixes separately, but
+  an incompatible upgrade may still need runtime testing before merge.
 - Secrets and malicious packages are never auto-fixed: rotating a key or removing a package is
   left to a human.
 

@@ -1,8 +1,7 @@
 import { AgentWorkflowRunner, OmegaRuntime, defineTool } from '@future-agi/omega-core';
 
 import { planDependencies } from './dependency-queue.js';
-
-const severity = { BLOCKER: 0, CRITICAL: 1, MAJOR: 2 };
+import { rankFinding } from './finding-rank.js';
 
 export async function runPatrol({ directory, projectKey, log = async () => {}, scout, triage }) {
   let findings = [];
@@ -26,17 +25,11 @@ export async function runPatrol({ directory, projectKey, log = async () => {}, s
       const decisionMap = new Map(decisions.map((item) => [item.fingerprint, item]));
       const plans = await planDependencies(findings, decisionMap, directory);
       decisions = [...decisionMap.values()];
-      const eligible = findings.filter((finding) => decisionMap.get(finding.fingerprint)?.decision === 'auto-fix');
-      const sonar = eligible.filter((finding) => finding.tool === 'sonar')
-        .sort((a, b) => (severity[a.severity] ?? 3) - (severity[b.severity] ?? 3));
-      const osv = eligible.filter((finding) => finding.tool === 'osv')
-        .sort((a, b) => (severity[a.severity] ?? 3) - (severity[b.severity] ?? 3));
-      const packageSeen = new Set();
-      queue = [...sonar, ...osv.filter((finding) => {
-        if (packageSeen.has(finding.package) || !plans.has(finding.package)) return false;
-        packageSeen.add(finding.package);
-        return true;
-      }).map((finding) => ({ ...finding, ...plans.get(finding.package) }))];
+      const sonar = findings.filter((finding) => finding.tool === 'sonar' && decisionMap.get(finding.fingerprint)?.decision === 'auto-fix')
+        .sort(rankFinding);
+      const osv = plans.map(({ finding, ...plan }) => ({ ...finding, ...plan }))
+        .sort((a, b) => Number(Boolean(a.breaking)) - Number(Boolean(b.breaking)) || rankFinding(a, b));
+      queue = [...sonar, ...osv];
       return queue;
     }],
   ];
@@ -66,6 +59,8 @@ export async function runPatrol({ directory, projectKey, log = async () => {}, s
       throw new Error(`Patrol workflow step '${name}' did not run${status}`);
     }
   }
+  const failed = result.steps?.findLast((step) => step.status === 'failed');
+  if (failed) throw new Error(`Patrol workflow step '${failed.nodeId}' failed: ${failed.error}`);
   return { findings, decisions, queue };
 }
 

@@ -28,6 +28,16 @@ export function compareVersions(a, b) {
   return 0;
 }
 
+export function isCaretCompatible(from, to) {
+  const base = parse(from);
+  const target = parse(to);
+  if (!base || !target || compareVersions(to, from) < 0) return false;
+  const [major, minor, patch] = base.core;
+  const upper = major > 0 ? `${major + 1}.0.0-0` : minor > 0 ? `0.${minor + 1}.0-0` : `0.0.${patch + 1}-0`;
+  if (compareVersions(to, upper) >= 0) return false;
+  return !target.pre.length || (base.pre.length > 0 && base.core.every((value, i) => target.core[i] === value));
+}
+
 export function highestVersion(versions) {
   return versions.reduce((highest, version) => {
     if (compareVersions(version, version) === null) return highest;

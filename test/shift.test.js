@@ -3,9 +3,12 @@ import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { runShift } from '../src/shift.js';
+import { parseShiftArgs, runShift } from '../src/shift.js';
+import { markStep, upsertFinding } from '../src/ledger.js';
+import { runOrResume } from '../src/workflow.js';
 
-const finding = (fingerprint, tool, pkg, severity = 'MAJOR') => ({ fingerprint, tool, package: pkg, severity });
+const finding = (fingerprint, tool, pkg, severity = 'MAJOR') => ({ fingerprint, tool, package: pkg, severity,
+  ...(tool === 'osv' ? { ruleId: fingerprint, version: '1.0.0', fixedVersion: '1.0.1' } : {}) });
 
 async function setupFailedFinding(dir, fp, fixAttempts = 1, checkpoint = true) {
   const state = join(dir, 'state');
@@ -171,3 +174,96 @@ test('shift heartbeat timer logs while work is active', async () => {
     assert.ok(events.includes('shift-stop'));
   } finally { if (old === undefined) delete process.env.LANTERN_STATE_DIR; else process.env.LANTERN_STATE_DIR = old; await rm(dir, { recursive: true, force: true }); }
 });
+
+async function tempShift(run) {
+  const dir = await mkdtemp(join(tmpdir(), 'lantern-shift-t13-'));
+  const old = process.env.LANTERN_STATE_DIR;
+  process.env.LANTERN_STATE_DIR = dir;
+  const events = [];
+  const common = { maxRuns: 10, exec: async () => {}, clerk: async () => {}, log: async (event) => events.push(event),
+    triage: async (items) => items.map(({ fingerprint }) => ({ fingerprint, decision: 'auto-fix' })) };
+  try { await run(dir, events, common); }
+  finally { if (old === undefined) delete process.env.LANTERN_STATE_DIR; else process.env.LANTERN_STATE_DIR = old; await rm(dir, { recursive: true, force: true }); }
+}
+
+test('shift logs the failed Omega gate step and resumes it after both caps without running Tirion again', () => tempShift(async (dir, events, common) => {
+  const item = finding('failed-sonar', 'sonar', null);
+  await upsertFinding(item);
+  let gates = 0;
+  const fixes = [];
+  const options = { ...common, shiftId: 'failed-sonar', once: true, maxRuns: 1, maxPerPatrol: 1, scout: async () => [item],
+    runOrResume: (entry, workflow) => runOrResume(entry, { ...workflow,
+      fix: async () => {
+        fixes.push(entry.fingerprint);
+        const result = { status: 'fixed' };
+        await markStep(entry.fingerprint, 'fix', result);
+        return result;
+      },
+      gate: async () => {
+        gates++;
+        if (gates === 1) throw new Error('fetch failed');
+        const result = { status: 'opened', url: '/pull/1' };
+        await markStep(entry.fingerprint, 'gate', result);
+        return result;
+      },
+    }) };
+  assert.equal((await runShift(options)).tirionRuns, 1);
+  const checkpoint = join(dir, 'checkpoints', `${item.fingerprint}.json`);
+  assert.equal(JSON.parse(await readFile(checkpoint)).phase, 'failed');
+  const error = events.find((event) => event.event === 'finding-error');
+  assert.equal(error.data.step, 'gate');
+  assert.match(error.data.message, /fetch failed/);
+  const resumed = await runShift({ ...options, maxPerPatrol: 0 });
+  assert.equal(resumed.tirionRuns, 1);
+  assert.equal(gates, 2);
+  assert.deepEqual(fixes, [item.fingerprint]);
+  assert.match(events.find((event) => event.event === 'resume').data.message, /at step=gate/);
+  assert.equal(JSON.parse(await readFile(checkpoint)).phase, 'finished');
+}));
+
+test('patrol cap spreads work and counts retries, independent of the shift cap', () => tempShift(async (_dir, events, common) => {
+  const items = ['retry', 'one', 'two', 'three'].map((fp) => finding(fp, 'sonar', null));
+  const calls = [];
+  let now = new Date('2026-12-20T20:00:00Z');
+  let patrol = 0;
+  const state = await runShift({ ...common, shiftId: 'spread', hours: 1, maxRuns: 3, maxPerPatrol: 2, clock: () => now,
+    sleep: async () => { now = new Date(now.getTime() + 30 * 60_000); },
+    scout: async () => { patrol++; return items; },
+    runOrResume: async ({ fingerprint }, { retry }) => {
+      calls.push([patrol, fingerprint, retry]);
+      await upsertFinding({ fingerprint });
+      if (fingerprint === 'retry' && patrol === 1) await markStep(fingerprint, 'fix', { status: 'failed' });
+      else await markStep(fingerprint, 'fix', { status: 'no-change' });
+    },
+  });
+  assert.deepEqual(calls, [[1, 'retry', false], [1, 'one', false], [2, 'retry', true]]);
+  assert.equal(state.tirionRuns, 3);
+  assert.equal(events.filter((event) => event.event === 'patrol-cap').length, 1);
+  assert.ok(events.some((event) => event.event === 'cap-reached'));
+}));
+
+test('patrol cap logs once when the last eligible fix spends the final slot', () => tempShift(async (_dir, events, common) => {
+  await runShift({ ...common, shiftId: 'exact-cap', once: true, maxPerPatrol: 1, maxRuns: 1,
+    scout: async () => [finding('last', 'sonar', null)], runOrResume: async () => {} });
+  assert.equal(events.filter((event) => event.event === 'patrol-cap').length, 1);
+}));
+
+test('--once ignores the patrol default but honors an explicit --max-per-patrol', () => tempShift(async (_dir, events, common) => {
+  const calls = [];
+  const options = { ...common, scout: async () => ['a', 'b', 'c'].map((fp) => finding(fp, 'sonar', null)),
+    runOrResume: async ({ fingerprint }) => calls.push(fingerprint) };
+  assert.equal((await runShift({ ...options, ...parseShiftArgs(['--once', '--shift-id', 'uncapped-once']) })).tirionRuns, 3);
+  assert.equal((await runShift({ ...options, ...parseShiftArgs(['--once', '--shift-id', 'capped-once', '--max-per-patrol', '1']) })).tirionRuns, 1);
+  assert.deepEqual(calls, ['a', 'b', 'c', 'a']);
+  assert.equal(events.filter((event) => event.event === 'patrol-cap').length, 1);
+  await assert.rejects(runShift({ ...options, ...parseShiftArgs(['--once', '--max-per-patrol', 'NaN']) }), /non-negative integer/);
+}));
+
+test('multiline patrol exceptions log only the first line', () => tempShift(async (_dir, events, common) => {
+  let now = new Date('2026-12-20T20:00:00Z');
+  await runShift({ ...common, shiftId: 'one-line', hours: 1, clock: () => now,
+    scout: async () => [], exec: async (cmd) => { if (cmd === 'git') throw new Error('could not fetch\r\nextra detail'); },
+    sleep: async () => { now = new Date('2026-12-20T21:00:00Z'); },
+  });
+  assert.equal(events.find((event) => event.event === 'patrol-error').data.message, 'could not fetch');
+}));

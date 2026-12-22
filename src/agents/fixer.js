@@ -23,9 +23,9 @@ export async function fixFinding(finding, { repoDir, baseBranch, command = 'tiri
   if (dependency) {
     const failure = await prepareDependency(finding, { worktree, baseBranch, prime });
     if (failure) {
-      await upsertFinding({ ...finding, lastFixError: failure.stderr });
-      await log({ event: 'fix', fingerprint: fp, data: failure });
-      return { fingerprint: fp, worktree, ...failure };
+      const outcome = await recordFixFailure(finding, failure);
+      await log({ event: 'fix', fingerprint: fp, data: outcome });
+      return { fingerprint: fp, worktree, ...outcome };
     }
   }
 

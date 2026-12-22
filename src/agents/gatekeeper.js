@@ -4,6 +4,7 @@ import { config as defaultConfig } from '../config.js';
 import { isStepDone, list as listFindings, markStep, upsertFinding } from '../ledger.js';
 import { npmFiles } from './npm-files.js';
 import { verifyDeps } from './verify-deps.js';
+import { pollGate } from './sonar-gate.js';
 
 const execFileAsync = promisify(execFile);
 const defaultExec = async (cmd, args, options = {}) => {
@@ -51,11 +52,10 @@ export async function gatekeep(finding, {
   if (!head || head !== branchHead) throw new Error('Refusing push: worktree HEAD does not match the Lantern branch');
   await run('git', ['push', 'origin', branch]);
   const pr = await ensurePr(finding, { config, run, branch, verification });
-  const sonar = await pollGate({ config, fetchImpl, sleep, pr, head });
-  if (sonar === 'OK') return recordSuccess(finding, { pr, run, baseBranch, config, log, verification });
-  if (sonar === 'ERROR') {
-    const issues = await getIssues(fetchImpl, config, pr.number);
-    return recordFailure(finding, 'gate-failed', 'SonarQube quality gate failed', issues, { ...failedVerification, pr });
+  const sonar = await pollGate({ config, fetchImpl, sleep, pr, head, fingerprint: fp, log });
+  if (sonar?.status === 'OK') return recordSuccess(finding, { pr, run, baseBranch, config, log, verification });
+  if (sonar?.status === 'ERROR') {
+    return recordFailure(finding, 'gate-failed', 'SonarQube quality gate failed', sonar.issues, { ...failedVerification, pr });
   }
   return recordFailure(finding, 'retry-later', 'SonarQube quality gate timed out after 20 minutes', [], { log, pr });
 }
@@ -63,7 +63,7 @@ export async function gatekeep(finding, {
 async function verifyChangedDependencies(finding, changed, options, log) {
   if (finding.tool !== 'osv' && !changed.some((path) => npmFiles.includes(path))) return null;
   const result = await verifyDeps(finding, options);
-  await log({ event: 'verify-deps', fingerprint: finding.fingerprint, data: result });
+  await log({ event: 'verify-deps', fingerprint: finding.fingerprint, data: { ...result, package: finding.package, ruleId: finding.ruleId } });
   return result;
 }
 
@@ -98,32 +98,6 @@ async function ensurePr(finding, { config, run, branch, verification }) {
   }
   await upsertFinding({ fingerprint: finding.fingerprint, gatePrUrl: pr.url });
   return pr;
-}
-
-async function pollGate({ config, fetchImpl, sleep, pr, head }) {
-  const origin = config.SONAR_HOST_URL.replace(/\/$/, '');
-  const listUrl = new URL(`${origin}/api/project_pull_requests/list`);
-  listUrl.searchParams.set('project', config.SONAR_TARGET_PROJECT_KEY);
-  const statusUrl = new URL(`${origin}/api/qualitygates/project_status`);
-  statusUrl.searchParams.set('projectKey', config.SONAR_TARGET_PROJECT_KEY);
-  statusUrl.searchParams.set('pullRequest', String(pr.number));
-  const headers = { Authorization: `Bearer ${config.SONAR_TOKEN}` };
-  const started = Date.now();
-  while (Date.now() - started < 20 * 60 * 1000) {
-    const list = await fetchImpl(listUrl, { headers });
-    if (list.ok && await hasCurrentAnalysis(list, pr.number, head)) {
-      const response = await fetchImpl(statusUrl, { headers });
-      const status = response.ok ? (await response.json())?.projectStatus?.status : null;
-      if (status === 'OK' || status === 'ERROR') return status;
-    }
-    await sleep(30_000);
-  }
-  return null;
-}
-
-async function hasCurrentAnalysis(response, number, head) {
-  const data = await response.json();
-  return data.pullRequests?.some((pr) => String(pr.key) === String(number) && pr.commit?.sha === head);
 }
 
 async function recordSuccess(finding, { pr, run, baseBranch, config, log, verification }) {
@@ -162,19 +136,6 @@ async function recordFailure(finding, outcomeStatus, reason, issues, { pr, log, 
   return { fingerprint: finding.fingerprint, ...outcome };
 }
 
-async function getIssues(fetchImpl, config, pr) {
-  const url = new URL(`${config.SONAR_HOST_URL.replace(/\/$/, '')}/api/issues/search`);
-  url.searchParams.set('componentKeys', config.SONAR_TARGET_PROJECT_KEY);
-  url.searchParams.set('pullRequest', String(pr));
-  url.searchParams.set('resolved', 'false');
-  const response = await fetchImpl(url, { headers: { Authorization: `Bearer ${config.SONAR_TOKEN}` } });
-  if (!response.ok) throw new Error(`Sonar issue search failed: HTTP ${response.status}`);
-  const data = await response.json();
-  return (data.issues ?? []).map(({ rule, message, component, line }) => ({
-    rule, message, component: component?.replace(`${config.SONAR_TARGET_PROJECT_KEY}:`, '') ?? component, line,
-  }));
-}
-
 function prBody(finding, projectKey, prNumber, verification, sonarPassed = false) {
   const line = finding.line ?? finding.normalizedLine ?? 'unknown';
   let dependencySummary = verification ? '\n\nDependency verification: installs with `npm ci`; integrity hashes kept.' : '';
@@ -182,7 +143,10 @@ function prBody(finding, projectKey, prNumber, verification, sonarPassed = false
     const remaining = verification.checks.osv.remainingAdvisories;
     dependencySummary += ` ${finding.ruleId} gone on rescan. Other advisories still reported for ${finding.package}: ${remaining.join(', ') || 'none'}.`;
   }
-  return `Finding: ${finding.title ?? finding.ruleId}\nRule: ${finding.ruleId ?? 'unknown'}\nFile: ${finding.file ?? 'unknown'}:${line}\nSonarQube: https://sonarcloud.io/project/issues?id=${encodeURIComponent(projectKey)}&pullRequest=${prNumber ?? ''}${sonarPassed ? '\nSonarQube quality gate: passed' : ''}${dependencySummary}\n\nOpened by Lantern's night shift. Please review before merging.`;
+  const from = (finding.installedVersions ?? [finding.version]).join(', ');
+  const warning = finding.breaking ? `\n\nVersion jump ${from} -> ${finding.targetVersion} may contain breaking changes: test before merging.` : '';
+  const sonar = sonarPassed ? `\nSonarQube quality gate: passed${verification ? ' (it does not check lockfiles; see dependency verification)' : ''}` : '';
+  return `Finding: ${finding.title ?? finding.ruleId}\nRule: ${finding.ruleId ?? 'unknown'}\nFile: ${finding.file ?? 'unknown'}:${line}\nSonarQube: https://sonarcloud.io/project/issues?id=${encodeURIComponent(projectKey)}&pullRequest=${prNumber ?? ''}${sonar}${dependencySummary}${warning}\n\nOpened by Lantern's night shift. Please review before merging.`;
 }
 function changedRanges(diff) {
   const ranges = [];

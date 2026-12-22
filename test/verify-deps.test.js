@@ -124,12 +124,14 @@ test('an existing PR body reports what dependency verification actually checked'
     ? { pullRequests: [{ key: '3', commit: { sha: 'current' } }] } : { projectStatus: { status: 'OK' } } });
   const events = [];
   try {
-    const result = await gatekeep(finding, { worktree: options.worktree, baseBranch: 'main', config: cfg, fetch, exec: mock,
+    const breaking = { ...finding, installedVersions: ['0.2.0'], targetVersion: '0.5.1', breaking: true };
+    const result = await gatekeep(breaking, { worktree: options.worktree, baseBranch: 'main', config: cfg, fetch, exec: mock,
       dependencyOptions: { tempRoot: options.tempRoot, scanner: options.scanner }, log: async (event) => events.push(event) });
     assert.equal(result.status, 'opened');
     assert.ok(calls.findIndex(([cmd]) => cmd === 'npm') < calls.findIndex(([, command]) => command === 'push'));
     const edit = calls.findLast(([, cmd, verb]) => cmd === 'pr' && verb === 'edit');
-    assert.match(edit.at(-1), /SonarQube quality gate: passed/);
+    assert.match(edit.at(-1), /SonarQube quality gate: passed \(it does not check lockfiles; see dependency verification\)/);
+    assert.match(edit.at(-1), /Version jump 0\.2\.0 -> 0\.5\.1 may contain breaking changes: test before merging\./);
     assert.match(edit.at(-1), /installs with `npm ci`; integrity hashes kept\. GHSA-child gone on rescan\. Other advisories still reported for child: GHSA-unrelated/);
     assert.doesNotMatch(edit.at(-1), /This draft/);
     assert.equal(events.find((event) => event.event === 'verify-deps').data.status, 'passed');

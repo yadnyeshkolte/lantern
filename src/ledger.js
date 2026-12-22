@@ -1,8 +1,10 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 
-const ledgerPath = () => join(process.env.LANTERN_STATE_DIR || 'state', 'ledger.json');
+export const stateDirectory = () => process.env.LANTERN_STATE_DIR || 'state';
+const ledgerPath = () => join(stateDirectory(), 'ledger.json');
 
 export function fingerprint(finding) {
   const key = ['tool', 'ruleId', 'file', 'normalizedLine', 'package@version']
@@ -67,6 +69,22 @@ export async function reopenStep(fp, step) {
   ledger[fp].steps[step] = { done: false, ...(current?.result === undefined ? {} : { previous: current.result }) };
   await writeLedger(ledger);
   return ledger[fp].steps[step];
+}
+
+export async function resetForRequeue(fp, reason) {
+  const ledger = await readLedger();
+  const entry = ledger[fp];
+  if (!entry) throw new Error(`Unknown finding: ${fp}`);
+  const reset = {
+    status: 'pending', prUrl: null, gatePrUrl: null, coveredBy: null,
+    fixAttempts: 0, gateAttempts: 0, lastGateStatus: null, lastFixError: null,
+    lastGateIssues: [{ rule: 'manual-requeue', message: reason }],
+    steps: { ...entry.steps, fix: { done: false }, gate: { done: false } },
+  };
+  if (Object.keys(reset).every((key) => isDeepStrictEqual(reset[key], entry[key]))) return false;
+  Object.assign(entry, reset);
+  await writeLedger(ledger);
+  return true;
 }
 
 export async function isStepDone(fp, step) {

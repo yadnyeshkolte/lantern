@@ -7,10 +7,12 @@ import config from './config.js';
 import { createRunLog } from './log.js';
 import { scout as defaultScout } from './agents/scout.js';
 import { triage as defaultTriage } from './agents/triage.js';
-import { runOrResume as defaultRun, inspectCheckpoint, needsGateRepair } from './workflow.js';
+import { runOrResume as defaultRun } from './workflow.js';
 import { runPatrol } from './patrol.js';
 import { writeMorningReport } from './report/index.js';
-import { isStepDone, list as listFindings } from './ledger.js';
+import { stateDirectory } from './ledger.js';
+import { withStateLock } from './state-lock.js';
+import { drainQueue } from './shift-finding.js';
 
 const defaultExec = promisify(execFile);
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -26,12 +28,57 @@ const reportBoundary = (after, at) => {
 
 export async function runShift(options = {}) {
   process.chdir(root);
+  const stateRoot = stateDirectory();
+  return withStateLock(stateRoot, () => runLockedShift(stateRoot, options));
+}
+
+async function patrolTarget({ dir, target, patrols, exec, scout, triage, log }) {
+  if (patrols > 0) {
+    await exec('git', ['-C', dir, 'fetch', 'origin', '--prune']);
+    await exec('git', ['-C', dir, 'checkout', config.TARGET_BRANCH]);
+    await exec('git', ['-C', dir, 'merge', '--ff-only', `origin/${config.TARGET_BRANCH}`]);
+    await exec('gh', ['repo', 'set-default', target], { cwd: dir });
+  }
+  const { findings = [], queue = [] } = await runPatrol({ directory: dir, projectKey: config.SONAR_TARGET_PROJECT_KEY, log, scout, triage });
+  await log({ event: 'patrol', data: { findings: findings.length, queue: queue.length, workflow: 'lantern-patrol' } });
+  return queue;
+}
+
+async function patrolUntilEnd({ once, clock, sleep, state, save, stopping, log, ...context }) {
+  let patrolErrorStreak = 0;
+  do {
+    if (stopping()) break;
+    let queue;
+    try {
+      queue = await patrolTarget({ ...context, patrols: state.patrols, log });
+      patrolErrorStreak = 0;
+    } catch (error) {
+      const message = String(error?.message ?? error).split(/\r?\n/, 1)[0];
+      const streak = ++patrolErrorStreak;
+      await log({ event: 'patrol-error', level: 'error', data: streak >= 3 ? { message, streak } : { message } });
+    }
+    if (queue) {
+      state.patrols++;
+      await drainQueue(queue, { ...context, state, save, stopping, log, baseBranch: config.TARGET_BRANCH });
+    }
+    await save();
+    const remaining = Date.parse(state.endsAt) - clock().getTime();
+    if (once || stopping() || remaining <= 0) break;
+    await sleep(Math.min(remaining, config.PATROL_INTERVAL_MINUTES * 60_000));
+  } while (true);
+}
+
+async function runLockedShift(stateRoot, options) {
   const { hours = 7, target = config.TARGET_REPO, once = false, maxRuns = config.MAX_TIRION_RUNS_PER_SHIFT,
+    maxPerPatrol = once ? Infinity : config.MAX_TIRION_RUNS_PER_PATROL,
     shiftId = istDate((options.clock ?? (() => new Date()))()), noPublish = false,
     scout = defaultScout, triage = defaultTriage, runOrResume = defaultRun, clerk = writeMorningReport,
     clock = () => new Date(), sleep = sleepDefault, log = createRunLog(shiftId), exec = defaultExec,
     heartbeatIntervalMs = config.HEARTBEAT_MINUTES * 60000 } = options;
-  const stateRoot = process.env.LANTERN_STATE_DIR || 'state';
+  const unlimitedOnce = once && options.maxPerPatrol === undefined;
+  if (!unlimitedOnce && (!Number.isSafeInteger(maxPerPatrol) || maxPerPatrol < 0)) {
+    throw new Error('max-per-patrol must be a non-negative integer');
+  }
   const statePath = join(stateRoot, 'shifts', `${shiftId}.json`);
   await mkdir(join(stateRoot, 'shifts'), { recursive: true });
   let state;
@@ -58,93 +105,8 @@ export async function runShift(options = {}) {
       await exec('gh', ['repo', 'clone', target, dir]);
     }
     if (state.patrols === 0) await exec('gh', ['repo', 'set-default', target], { cwd: dir });
-    let patrolErrorStreak = 0;
-    do {
-      if (stopping) break;
-      let findings = []; let queue = [];
-      try {
-        if (state.patrols > 0) {
-          await exec('git', ['-C', dir, 'fetch', 'origin', '--prune']);
-          await exec('git', ['-C', dir, 'checkout', config.TARGET_BRANCH]);
-          await exec('git', ['-C', dir, 'merge', '--ff-only', `origin/${config.TARGET_BRANCH}`]);
-          await exec('gh', ['repo', 'set-default', target], { cwd: dir });
-        }
-        const result = await runPatrol({ directory: dir, projectKey: config.SONAR_TARGET_PROJECT_KEY, log, scout, triage });
-        findings = result.findings ?? [];
-        queue = result.queue ?? [];
-        await log({ event: 'patrol', data: { findings: findings.length, queue: queue.length, workflow: 'lantern-patrol' } });
-        patrolErrorStreak = 0;
-      } catch (error) {
-        patrolErrorStreak++;
-        const message = String(error?.message ?? error).split(/\\r?\\n/, 1)[0];
-        const data = { message };
-        if (patrolErrorStreak >= 3) data.streak = patrolErrorStreak;
-        await log({ event: 'patrol-error', level: 'error', data });
-        await save();
-        if (once || stopping || clock() >= new Date(state.endsAt)) break;
-        const now = clock(); const next = Math.min(new Date(state.endsAt).getTime(), now.getTime() + config.PATROL_INTERVAL_MINUTES * 60000);
-        await sleep(Math.max(0, next - now.getTime()));
-        continue;
-      }
-      state.patrols++;
-      let capLogged = false;
-      for (const finding of queue) {
-        if (stopping) break;
-        const fp = finding.fingerprint;
-        const prior = (await listFindings()).find((item) => item.fingerprint === fp);
-        const hasFailedResult = ['failed', 'retry-later'].includes(prior?.steps?.fix?.result?.status);
-        const repairGate = needsGateRepair(prior);
-        if (await isStepDone(fp, 'gate') && !hasFailedResult && (!repairGate || prior.steps.gate.result?.status === 'gave-up')) {
-          if (prior?.status === 'covered') await log({ event: 'skip', fingerprint: fp, data: { message: `skip fp=${fp} (covered)` } });
-          else await log({ event: 'skip', fingerprint: fp, data: { message: `skip fp=${fp} (done)` } });
-          continue;
-        }
-        const fixStep = prior?.steps?.fix;
-        const fixDone = fixStep?.done === true;
-        const fixStatus = fixStep?.result?.status;
-        if (fixDone && ['no-change', 'gave-up'].includes(fixStatus)) {
-          await log({ event: 'skip', fingerprint: fp, data: { message: `skip fp=${fp} (${fixStatus})` } });
-          continue;
-        }
-        let checkpoint = await inspectCheckpoint(fp, { checkpointRoot: join(stateRoot, 'checkpoints') });
-        const failedFix = checkpoint?.phase === 'failed' || hasFailedResult;
-        const fixAttempts = prior?.fixAttempts ?? 0;
-        if (failedFix && fixAttempts >= 2) {
-          await log({ event: 'skip', fingerprint: fp, data: { message: `skip fp=${fp} (gave-up)` } });
-          continue;
-        }
-        const retry = failedFix || (repairGate && (!checkpoint || checkpoint.phase === 'finished'));
-        const finished = checkpoint?.phase === 'finished';
-        const runsFix = retry || (!fixDone && (!checkpoint || finished || ['input', 'fix'].includes(checkpoint.nextNode)));
-        if (state.tirionRuns >= maxRuns && runsFix) {
-          if (!capLogged) { await log({ event: 'cap-reached', data: { tirionRuns: state.tirionRuns, maxRuns } }); capLogged = true; }
-          continue;
-        }
-        if (retry && checkpoint) {
-          const checkpointPath = join(stateRoot, 'checkpoints', `${fp}.json`);
-          const archiveDir = join(stateRoot, 'checkpoints', 'failed');
-          await mkdir(archiveDir, { recursive: true });
-          await rename(checkpointPath, join(archiveDir, `${fp}-${Date.now()}.json`));
-          checkpoint = null;
-        }
-        const resume = checkpoint && !finished;
-        const attempts = Math.max(fixAttempts, repairGate ? prior.gateAttempts ?? 0 : 0);
-        await log({ event: resume ? 'resume' : 'run', fingerprint: fp, data: resume
-          ? { message: `resume fp=${fp} at step=${checkpoint.nextNode}`, phase: checkpoint.phase }
-          : retry ? { retry: attempts + 1 } : {} });
-        active = true;
-        let result;
-        try { result = await runOrResume(finding, { repoDir: dir, baseBranch: config.TARGET_BRANCH, log, retry }); }
-        catch (error) { await log({ event: 'finding-error', level: 'error', fingerprint: fp, data: { message: error.message } }); }
-        finally { active = false; }
-        if (runsFix && result?.tirionStarted !== false) state.tirionRuns++;
-        await save();
-      }
-      await save();
-      if (once || stopping || clock() >= new Date(state.endsAt)) break;
-      const now = clock(); const next = Math.min(new Date(state.endsAt).getTime(), now.getTime() + config.PATROL_INTERVAL_MINUTES * 60000);
-      await sleep(Math.max(0, next - now.getTime()));
-    } while (true);
+    await patrolUntilEnd({ once, clock, sleep, state, save, stateRoot, maxRuns, maxPerPatrol, log, dir, target, exec, scout, triage,
+      runOrResume, stopping: () => stopping, setActive: (value) => { active = value; } });
     if (!state.reportWritten) {
       await clerk({ shiftId, startedAt: new Date(state.startedAt), endedAt: clock(), publish: !noPublish, log });
       state.reportWritten = true; await save();
@@ -156,20 +118,21 @@ export async function runShift(options = {}) {
   }
 }
 
-function parseArgs(args) {
+export function parseShiftArgs(args) {
+  const values = { '--hours': 'hours', '--target': 'target', '--max-runs': 'maxRuns', '--max-per-patrol': 'maxPerPatrol', '--shift-id': 'shiftId' };
   const result = {};
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (arg === '--once') result.once = true;
     else if (arg === '--no-publish') result.noPublish = true;
-    else if (['--hours', '--target', '--max-runs', '--shift-id'].includes(arg)) {
-      const value = args[++i]; if (!value) throw new Error(`Missing value for ${arg}`);
-      result[{ '--hours': 'hours', '--target': 'target', '--max-runs': 'maxRuns', '--shift-id': 'shiftId' }[arg]] = arg.includes('hours') || arg.includes('runs') ? Number(value) : value;
+    else if (Object.hasOwn(values, arg)) {
+      const value = args[++i]; if (!value || value.startsWith('--')) throw new Error(`Missing value for ${arg}`);
+      result[values[arg]] = arg === '--target' || arg === '--shift-id' ? value : Number(value);
     } else throw new Error(`Unknown argument: ${arg}`);
   }
   return result;
 }
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  runShift(parseArgs(process.argv.slice(2))).catch((error) => { console.error(error); process.exitCode = 1; });
+  runShift(parseShiftArgs(process.argv.slice(2))).catch((error) => { console.error(error); process.exitCode = 1; });
 }
 export default runShift;

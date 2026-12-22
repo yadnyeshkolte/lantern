@@ -62,12 +62,14 @@ morning exactly what was done, what failed, and what needs a human.
 `src/shift.js --hours 7` runs patrol cycles: a full Scout pass, then the queue drains,
 then a re-scan every 30 minutes to pick up new commits and retry `retry-later` items.
 It writes a heartbeat line every 5 minutes so the log proves continuous operation. It
-caps LLM spend (`MAX_TIRION_RUNS_PER_SHIFT`, `--timeout` on each Tirion call). Exit
-code 75 from Tirion means the provider dropped the connection: back off and retry.
+caps LLM spend per patrol and per shift (`MAX_TIRION_RUNS_PER_PATROL`,
+`MAX_TIRION_RUNS_PER_SHIFT`, and a timeout on each call). Retries spend a slot;
+resuming the gate after a completed fix does not. Exit code 75 from Tirion means
+the provider dropped the connection: back off and retry.
 
 ## Morning report (Best Morning Report bonus)
 
-Written to `reports/<date>.md` and `reports/<date>.html`, posted as a GitHub issue on the
+Written to `reports/<shift-id>.md` and `reports/<shift-id>.html`, posted as a GitHub issue on the
 lantern repo (label `morning-report`), and to Discord when `DISCORD_WEBHOOK_URL` is set.
 Shape:
 

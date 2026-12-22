@@ -25,11 +25,17 @@ Ctrl+C or SIGTERM stops cleanly after the current step. `kill -9` is abrupt; com
 - `state/shifts/`: shift timing and counters.
 - `state/worktrees/`: fixer worktrees.
 - `runs/`: JSONL shift logs.
-- `reports/`: dated Markdown and HTML morning reports.
+- `state/locks/`: PID locks for shifts and requeue. Dead process locks are ignored on restart.
+- `reports/`: Markdown, HTML, and optional audio keyed by shift ID.
 
 ## Morning report
 
-Lantern writes a report to `reports/<date>.md` and `reports/<date>.html`, creates an issue on `REPORT_REPO`, and can post to Discord with a voice note when configured.
+Lantern writes `reports/<shift-id>.md` and `reports/<shift-id>.html`, creates an issue on `REPORT_REPO`, and can post to Discord with a voice note when configured. Use a distinct `--shift-id` for each separate shift on the same day; reuse that ID only to resume it.
+
+## Requeue a fix
+
+After reviewing a bad PR, stop the shift and run `npm run requeue -- --reason "why the fix needs rework" <fp> [<fp>...]`.
+Use either the 8-character prefix or all 16 characters. The command archives old checkpoints and resets the ledger for those findings; it does not close PRs or delete branches. Close an unwanted PR separately if it must not be reused. The next Tirion fix receives the reason as feedback.
 
 ## `.env` settings
 
@@ -49,6 +55,7 @@ Lantern writes a report to `reports/<date>.md` and `reports/<date>.html`, create
 - `REPORT_AT`: local report boundary time (default `06:00`).
 - `TZ`: report timezone (default `Asia/Kolkata`).
 - `MAX_TIRION_RUNS_PER_SHIFT`: maximum Tirion runs per shift.
+- `MAX_TIRION_RUNS_PER_PATROL`: maximum Tirion runs per patrol (default `2`). Override with `--max-per-patrol`; `--once` only applies this cap when the flag is supplied. `patrol-cap` records when that patrol's budget is spent; gate-only resumes do not use a slot.
 - `TIRION_TIMEOUT_SECONDS`: timeout for each Tirion invocation.
 - `PATROL_INTERVAL_MINUTES`: delay between patrols.
 - `HEARTBEAT_MINUTES`: heartbeat interval.

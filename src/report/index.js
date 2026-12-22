@@ -10,6 +10,7 @@ import { createRunLog } from '../log.js';
 import { config as defaultConfig } from '../config.js';
 import { buildSections, renderHtml, renderMarkdown, templateEvent } from './format.js';
 import { formatTime } from './shared.js';
+import { ledgerOutcomes } from './outcomes.js';
 
 const execFileAsync = promisify(execFile);
 const defaultExec = async (cmd, args) => {
@@ -28,28 +29,22 @@ export async function writeMorningReport({ shiftId, startedAt, endedAt, publish 
   const included = ledger.filter((entry) => inShift(entry, runEvents, shiftStart, shiftEnd) || ['opened', 'pr-opened'].includes(entry.steps?.gate?.result?.status));
   const includedFingerprints = new Set(included.map((entry) => entry.fingerprint));
   const olderNeedsHuman = ledger.filter((entry) => !includedFingerprints.has(entry.fingerprint) && entry.status !== 'covered' && entry.status !== 'fixed' && entry.steps?.triage?.result?.decision === 'needs-human');
-  const relevantEvents = runEvents.filter((event) => ['fix', 'gate', 'scanner-error'].includes(event.event));
+  const outcomes = ledgerOutcomes(included, runEvents, shiftStart, shiftEnd);
+  const relevantEvents = runEvents.filter((event) => ['fix', 'gate', 'scanner-error', 'finding-error'].includes(event.event));
   const byFp = new Map(included.map((entry) => [entry.fingerprint, entry]));
-  let templates = relevantEvents.map((event) => templateEvent(event, byFp));
-  if (!templates.length) {
-    templates = included.flatMap((entry) => ['fix', 'gate'].flatMap((name) => {
-      const step = entry.steps?.[name];
-      if (!step?.result || !step.completedAt) return [];
-      return [templateEvent({ event: name, timestamp: step.completedAt, fingerprint: entry.fingerprint, data: step.result }, byFp)];
-    }));
-  }
+  const templates = (relevantEvents.length ? relevantEvents : outcomes).map((event) => templateEvent(event, byFp));
   const phrased = await phraseLines(templates, model);
   if (phrased.fallback) {
     await log({ event: 'clerk-fallback', agent: 'clerk', data: { reason: 'invalid patrol-log model output' } });
   }
   let tirionRuns;
   try { tirionRuns = JSON.parse(await readFile(join(process.env.LANTERN_STATE_DIR || 'state', 'shifts', `${shiftId}.json`), 'utf8')).tirionRuns; } catch (error) { if (error.code !== 'ENOENT' && !(error instanceof SyntaxError)) throw error; }
-  const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
-  const sections = buildSections({ shiftId, startedAt: shiftStart, endedAt: shiftEnd, reportDate: date, entries: included, olderNeedsHuman, events: runEvents, patrolLines: phrased.lines, targetTestCommand: process.env.TARGET_TEST_COMMAND || defaultConfig.TARGET_TEST_COMMAND, tirionRuns });
+  const name = encodeURIComponent(shiftId);
+  const sections = buildSections({ shiftId, startedAt: shiftStart, endedAt: shiftEnd, entries: included, olderNeedsHuman, events: runEvents, outcomes, patrolLines: phrased.lines, targetTestCommand: process.env.TARGET_TEST_COMMAND || defaultConfig.TARGET_TEST_COMMAND, tirionRuns });
   await mkdir(reportsDir, { recursive: true });
-  const markdownPath = join(reportsDir, `${date}.md`);
-  const htmlPath = join(reportsDir, `${date}.html`);
-  const mp3Path = join(reportsDir, `${date}.mp3`);
+  const markdownPath = join(reportsDir, `${name}.md`);
+  const htmlPath = join(reportsDir, `${name}.html`);
+  const mp3Path = join(reportsDir, `${name}.mp3`);
   let voicePath = null;
   if (voice && process.env.VOICE_NOTE !== 'off') {
     try {
@@ -62,7 +57,7 @@ export async function writeMorningReport({ shiftId, startedAt, endedAt, publish 
     } catch (error) { await log({ event: 'voice-note-skipped', agent: 'clerk', data: { reason: error.message } }); }
   }
   await writeFile(markdownPath, renderMarkdown(sections), 'utf8');
-  await writeFile(htmlPath, renderHtml(sections, voicePath ? `${date}.mp3` : null), 'utf8');
+  await writeFile(htmlPath, renderHtml(sections, voicePath ? `${name}.mp3` : null), 'utf8');
   let issueUrl;
   if (publish) issueUrl = await publishIssue({ shiftId, markdownPath, exec, stateDir });
   const webhook = process.env.DISCORD_WEBHOOK_URL;
@@ -73,7 +68,7 @@ export async function writeMorningReport({ shiftId, startedAt, endedAt, publish 
       if (voicePath) {
         const form = new FormData();
         form.append('payload_json', JSON.stringify({ content }));
-        form.append('files[0]', new Blob([await readFile(voicePath)], { type: 'audio/mpeg' }), `lantern-${date}.mp3`);
+        form.append('files[0]', new Blob([await readFile(voicePath)], { type: 'audio/mpeg' }), `lantern-${name}.mp3`);
         options = { method: 'POST', body: form };
       } else options = { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ content }) };
       const response = await fetchImpl(webhook, options);

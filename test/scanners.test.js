@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { scanOsv } from '../src/scanners/osv.js';
 import { scanGitleaks } from '../src/scanners/gitleaks.js';
 import { scanSonar } from '../src/scanners/sonar.js';
@@ -48,6 +51,22 @@ test('gitleaks fixture never returns secret-bearing properties or values', async
   assert.equal(findings[0].line, 6);
   assert.equal(Object.keys(findings[0]).some((key) => /secret|match/i.test(key)), false);
   assert.equal(JSON.stringify(findings).includes('REDACTED'), false);
+});
+
+test('Docker scanner scripts resolve from Lantern, while the target stays relative to the caller', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'lantern-scan-cwd-'));
+  const previous = process.cwd();
+  const runner = (script, stdout) => async (command, args) => {
+    assert.equal(command, 'bash');
+    assert.deepEqual(args, [fileURLToPath(new URL(`../scripts/${script}`, import.meta.url)), './target']);
+    assert.ok((await readFile(args[0], 'utf8')).startsWith('#!'));
+    return { stdout };
+  };
+  try {
+    process.chdir(dir);
+    await scanOsv('./target', { runner: runner('scan-osv.sh', '{"results":[]}') });
+    await scanGitleaks('./target', { runner: runner('scan-secrets.sh', '[]') });
+  } finally { process.chdir(previous); await rm(dir, { recursive: true, force: true }); }
 });
 
 test('Sonar API requests both endpoints with bearer auth and paginates', async () => {

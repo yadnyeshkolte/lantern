@@ -5,6 +5,7 @@
   "scripts": {
     "test": "node --test test/*.test.js",
     "shift": "node src/shift.js",
+    "requeue": "node scripts/requeue.js",
     "demo:plug": "bash scripts/demo-plug.sh",
     "demo:plug:offline": "node scripts/demo-plug-offline.mjs",
     "coverage": "node --test --experimental-test-coverage --test-reporter=lcov --test-reporter-destination=coverage/lcov.info test/*.test.js",

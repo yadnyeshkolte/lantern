@@ -2,6 +2,13 @@
 
 Short records of choices that aren't obvious from the code. Newest first.
 
+## 2026-12-22: distinguish gate outages from rejected fixes
+
+A failed workflow checkpoint resumes at the first unfinished node. A completed fix is not rerun
+or charged to a Tirion cap unless the gate actually rejected the change and reopened the fix.
+Shift and requeue commands share PID locks scoped to the state directory, so a killed shift's
+checkpoint can be resumed without manually unlocking it. Requeue resets ledger state, not Git history.
+
 ## 2026-12-22: separate npm cache priming from dependency verification
 
 Tirion regenerates the lockfile offline. Lantern primes the cache in a disposable copy, never

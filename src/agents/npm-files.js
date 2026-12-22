@@ -25,5 +25,5 @@ export function commandError(error) {
 }
 
 export function packageNameAt(path) {
-  return path.startsWith('node_modules/') ? path.split('node_modules/').at(-1) : path;
+  return path.split(/(?:^|\/)node_modules\//).at(-1);
 }

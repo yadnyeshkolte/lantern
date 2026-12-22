@@ -4,7 +4,9 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { functionModel } from '@future-agi/omega-core/testing';
-import { writeMorningReport } from '../src/agents/clerk.js';
+import { writeMorningReport as report } from '../src/agents/clerk.js';
+
+const writeMorningReport = (options) => report({ voice: false, log: async () => {}, ...options });
 
 const start = '2026-12-20T00:00:00.000Z';
 const end = '2026-12-20T12:00:00.000Z';
@@ -18,14 +20,28 @@ function fixture() {
     { fingerprint: 'skip', title: 'Low risk', steps: { triage: { result: { decision: 'skip' } }, triageDone: { completedAt: '2026-12-20T05:05:00Z' } } },
   ];
 }
-async function temp(run) { const dir = await mkdtemp(join(tmpdir(), 'lantern-clerk-')); const old = process.env.DISCORD_WEBHOOK_URL; delete process.env.DISCORD_WEBHOOK_URL; try { await run(dir); } finally { if (old) process.env.DISCORD_WEBHOOK_URL = old; else delete process.env.DISCORD_WEBHOOK_URL; await rm(dir, { recursive: true, force: true }); } }
+async function temp(run) {
+  const dir = await mkdtemp(join(tmpdir(), 'lantern-clerk-'));
+  const keys = ['DISCORD_WEBHOOK_URL', 'OMEGA_LIVE_MODEL', 'LANTERN_STATE_DIR', 'VOICE_NOTE'];
+  const previous = keys.map((key) => [key, process.env[key]]);
+  for (const key of keys) delete process.env[key];
+  process.env.LANTERN_STATE_DIR = join(dir, 'state');
+  try { await run(dir); }
+  finally {
+    for (const [key, value] of previous) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+    await rm(dir, { recursive: true, force: true });
+  }
+}
 
 test('writes both report formats, escapes HTML and redacts secret values', async () => temp(async (reportsDir) => {
   const result = await writeMorningReport({ shiftId: 's1', startedAt: start, endedAt: end, now: new Date('2026-12-20T12:00:00Z'), reportsDir, entries: fixture(), events: [] , publish: false });
   const md = await readFile(result.markdownPath, 'utf8');
   const html = await readFile(result.htmlPath, 'utf8');
   assert.match(md, /## ❌ Failed/); assert.match(md, /BURNED, rotate it/); assert.doesNotMatch(md, /DO_NOT_LEAK_123/);
-  assert.match(md, /1 queued for the next shift/);
+  assert.match(md, /0 queued for the next shift/);
   assert.match(html, /&lt;script&gt;/); assert.doesNotMatch(html, /<script>/); assert.doesNotMatch(html, /DO_NOT_LEAK_123/);
   assert.match(html, /href="https:\/\/github\.com\/x\/y\/pull\/12"/);
   assert.match(md, /## 🩹 What went wrong/);
@@ -39,7 +55,7 @@ test('failed section is present without failures; repeated publish edits the sam
   await writeMorningReport({ shiftId: 's2', startedAt: start, endedAt: end, reportsDir, stateDir, now: new Date('2026-12-20T12:00:00Z'), entries: [], events: [], exec });
   assert.equal(calls.filter((args) => args[1] === 'create').length, 1);
   assert.equal(calls.filter((args) => args[1] === 'edit').length, 1);
-  const md = await readFile(join(reportsDir, '2026-12-20.md'), 'utf8'); assert.match(md, /No failures tonight/);
+  const md = await readFile(join(reportsDir, 's2.md'), 'utf8'); assert.match(md, /No failures tonight/);
 }));
 
 test('matching issues prefer open then lowest number and persist the selected issue after edit', async () => temp(async (reportsDir) => {
@@ -103,11 +119,11 @@ test('most urgent handover wording matches singular and plural finding counts', 
   assert.match(pluralMd, /9 leaked secrets \(rotate them\), 4 malicious packages \(remove them\)/);
 }));
 
-test('more than five needs-human entries link to the dated full report', async () => temp(async (reportsDir) => {
+test('more than five needs-human entries link to the full report for this shift', async () => temp(async (reportsDir) => {
   const entries = Array.from({ length: 7 }, (_, index) => ({ fingerprint: `need-${index}`, title: `Finding ${index}`, file: `src/${index}.js`, steps: { triage: { result: { decision: 'needs-human' }, completedAt: '2026-12-20T05:00:00Z' } } }));
   const result = await writeMorningReport({ shiftId: 'many-needs', startedAt: start, endedAt: end, now: new Date('2026-12-20T12:00:00Z'), reportsDir, entries, events: [], publish: false });
   const md = await readFile(result.markdownPath, 'utf8');
-  assert.match(md, /\+2 more \(full list in reports\/2026-12-20\.html\)/);
+  assert.match(md, /\+2 more \(full list in reports\/many-needs\.html\)/);
 }));
 
 test('older needs-human findings are summarized honestly and collapsed in HTML', async () => temp(async (reportsDir) => {
@@ -117,7 +133,7 @@ test('older needs-human findings are summarized honestly and collapsed in HTML',
   const html = await readFile(result.htmlPath, 'utf8');
   assert.match(md, /Nothing new needs you tonight; 7 older items from earlier shifts still do\./);
   assert.match(md, /### Other/);
-  assert.match(md, /\+2 more \(full list in reports\/2026-12-20\.html\)/);
+  assert.match(md, /\+2 more \(full list in reports\/older-needs\.html\)/);
   assert.match(md, /0 for you \(7 older\)/);
   assert.match(html, /<details><summary>7 older items from earlier shifts<\/summary>/);
   assert.match(html, /Older 0/);
@@ -149,10 +165,10 @@ test('shift events drive failed fixes, current PRs and patrol counts', async () 
   assert.match(md, /Prototype Pollution in Ajv — Tirion's headless permission mode blocked `npm view ajv@6\.12\.6 dist\.integrity` — will be retried next shift/);
   assert.match(md, /body-parser denial of service — Tirion was stopped after 2m 00s \(time limit\) — will be retried next shift/);
   assert.match(md, /brace-expansion DoS — non-interactive prompt requested permission; rerun with --prompt-permission-mode auto-approve-ask — will be retried next shift/);
-  assert.match(md, /4 Tirion fixes failed: ajv, body-parser, brace-expansion, Fallback timeout/);
+  assert.match(md, /4 unresolved fixes: ajv, body-parser, brace-expansion, Fallback timeout/);
   assert.match(md, /Fallback timeout — Tirion was stopped \(time limit\) — will be retried next shift/);
   assert.match(md.split('\n')[0], /398 findings on patrol \(69 auto-fixable\)/);
-  assert.ok(md.split('\\n').slice(0, 5).some((line) => line.includes('4 Tirion fixes failed')));
+  assert.ok(md.split('\n').slice(0, 5).some((line) => line.includes('4 unresolved')));
   assert.doesNotMatch(md, /9 fixes ready/);
 }));
 
@@ -174,10 +190,10 @@ test('Discord uses multipart for an audio note and JSON without one', async () =
     const requests = [];
     const fetch = async (_url, options) => { requests.push(options); return { ok: true }; };
     const exec = async (cmd, args) => { if (cmd === 'edge-tts') await writeFile(args.at(-1), 'mp3 bytes'); return args[1] === 'list' ? { code: 0, stdout: '[]', stderr: '' } : { code: 0, stdout: '', stderr: '' }; };
-    await writeMorningReport({ shiftId: 'audio', startedAt: start, endedAt: end, reportsDir, stateDir: join(reportsDir, 'state'), now: new Date('2026-12-20T12:00:00Z'), entries: [], events: [], exec, fetch });
+    await writeMorningReport({ shiftId: 'audio', voice: true, startedAt: start, endedAt: end, reportsDir, stateDir: join(reportsDir, 'state'), now: new Date('2026-12-20T12:00:00Z'), entries: [], events: [], exec, fetch });
     assert.ok(requests[0].body instanceof FormData);
     assert.ok(requests[0].body.get('payload_json'));
-    assert.equal(requests[0].body.get('files[0]').name, 'lantern-2026-12-20.mp3');
+    assert.equal(requests[0].body.get('files[0]').name, 'lantern-audio.mp3');
     assert.ok(JSON.parse(requests[0].body.get('payload_json')).content.length <= 2000);
     await writeMorningReport({ shiftId: 'no-audio', startedAt: start, endedAt: end, reportsDir, entries: [], events: [], voice: false, publish: false, fetch });
     // Publishing is disabled above, so use a published run with a no-op issue CLI.
@@ -189,7 +205,7 @@ test('Discord uses multipart for an audio note and JSON without one', async () =
 
 test('restart and voice failures are reported without preventing report output', async () => temp(async (reportsDir) => {
   const logged = [];
-  const result = await writeMorningReport({ shiftId: 'restart', startedAt: start, endedAt: end, reportsDir, entries: [{ fingerprint: 'fp', title: 'A finding' }], publish: false, events: [
+  const result = await writeMorningReport({ shiftId: 'restart', voice: true, startedAt: start, endedAt: end, reportsDir, entries: [{ fingerprint: 'fp', title: 'A finding' }], publish: false, events: [
     { event: 'shift-start', timestamp: start }, { event: 'patrol', timestamp: '2026-12-20T04:00:00Z' }, { event: 'run', timestamp: '2026-12-20T04:01:00Z', fingerprint: 'fp' },
     { event: 'shift-resume', timestamp: '2026-12-20T04:02:00Z' }, { event: 'patrol', timestamp: '2026-12-20T04:03:00Z' },
     { event: 'skip', timestamp: '2026-12-20T04:04:00Z' }, { event: 'resume', timestamp: end, fingerprint: 'fp', data: { message: 'resume fp=fp at step=fix' } },
@@ -198,6 +214,49 @@ test('restart and voice failures are reported without preventing report output',
   assert.match(md, /Lantern was stopped at .* and restarted at .*; it picked up A finding at step fix without redoing finished work\./);
   assert.equal(result.voicePath, null);
   assert.equal(logged[0].event, 'voice-note-skipped');
+}));
+
+test('same-day shift IDs keep reports and audio separate', () => temp(async (reportsDir) => {
+  const options = { startedAt: start, endedAt: end, now: new Date(end), reportsDir, publish: false, voice: true, entries: [], events: [],
+    exec: async (_cmd, args) => { await writeFile(args.at(-1), 'audio'); return { code: 0 }; } };
+  const first = await writeMorningReport({ ...options, shiftId: 'first-night' });
+  const text = await readFile(first.markdownPath, 'utf8');
+  const next = await writeMorningReport({ ...options, shiftId: 'second-night', events: [{ event: 'patrol', timestamp: end, data: { findings: 42 } }] });
+  for (const [key, extension] of Object.entries({ markdownPath: 'md', htmlPath: 'html', voicePath: 'mp3' })) {
+    assert.equal(first[key], join(reportsDir, `first-night.${extension}`));
+    assert.equal(next[key], join(reportsDir, `second-night.${extension}`));
+  }
+  assert.equal(await readFile(first.markdownPath, 'utf8'), text);
+  assert.match(await readFile(next.htmlPath, 'utf8'), /src="second-night\.mp3"/);
+}));
+
+test('report counts attempts, gives plain reasons for dependency blocks, and records terminal outcomes', () => temp(async (reportsDir) => {
+  const fp = 'pkg';
+  const evt = (event, fingerprint, data) => ({ event, fingerprint, data, timestamp: end });
+  const verification = (status, checks) => ({ status, checks, package: 'example', ruleId: 'GHSA-1' });
+  const events = [evt('run', fp, {}), evt('fix', fp, { status: 'fixed' }),
+    evt('verify-deps', fp, verification('failed', { integrity: { status: 'failed', reason: 'missing integrity hashes' } })),
+    evt('gate', fp, { status: 'gate-failed', reason: 'invalid lockfile' }),
+    evt('run', fp, {}), evt('fix', fp, { status: 'fixed' }),
+    evt('verify-deps', fp, verification('failed', { 'npm ci': { status: 'failed', reason: 'lockfile mismatch' } })),
+    evt('gate', fp, { status: 'gave-up', reason: 'lockfile mismatch' }),
+    evt('fix', 'prime', { status: 'gave-up', tirionStarted: false, stderr: 'npm cache priming failed: not available' }),
+    evt('resume', 'verified', { step: 'gate' }),
+    evt('verify-deps', 'verified', verification('passed', {})), evt('verify-deps', 'verified', verification('passed', {})),
+    evt('gate', 'verified', { status: 'retry-later', reason: 'SonarQube quality gate timed out' }),
+  ];
+  const entries = [{ fingerprint: fp, title: 'A dependency', tool: 'osv' }, { fingerprint: 'prime', title: 'A priming failure' }, { fingerprint: 'verified', title: 'A timeout' }];
+  const report = await writeMorningReport({ shiftId: 'dependency-results', startedAt: start, endedAt: end, reportsDir, entries, events, publish: false });
+  const md = await readFile(report.markdownPath, 'utf8');
+  assert.match(md, /3 fix attempts · 3 failed · 2 gave up/);
+  const wrong = md.split('## 🩹 What went wrong')[1].split('## ✅ Fixed')[0];
+  assert.match(wrong, /Dependency gate: 1 verified, 2 blocked/);
+  assert.match(wrong, /blocked example \(GHSA-1\): The lockfile did not pass integrity checks: missing integrity hashes/);
+  assert.match(wrong, /blocked example \(GHSA-1\): The dependencies could not be installed from the lockfile: lockfile mismatch/);
+  assert.match(md, /A dependency — Gave up: lockfile mismatch/);
+  assert.match(md, /A priming failure — Gave up: npm cache priming failed/);
+  assert.match(md, /A timeout — SonarQube quality gate timed out/);
+  assert.ok(md.split('\n').slice(0, 5).every((line) => line.length < 115));
 }));
 
 test('invalid model output falls back to the template', async () => temp(async (reportsDir) => {

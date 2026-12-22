@@ -774,8 +774,8 @@ Every prompt assumes Tirion has read `AGENTS.md` and `docs/DESIGN.md`. Start eac
 > tests). Finish with `timeout 300 npm test`.
 
 ## Backlog from review
-- [ ] Gate step failures are silent: in demo-plug-20261221-1105 the gate for 1548e9e0 failed with "fetch failed" (checkpoint phase failed, state.steps[2].error) but no gate or finding-error event was logged, and PR #15 stayed a draft although its SonarCloud check passed. Log the error, retry the Sonar poll on transient network errors, and on a later shift resume a gate-only failure at the gate step instead of re-running Tirion.
-- [ ] Report files are named by date (reports/<date>.*), so a second shift on the same day overwrites the night report; name them by shift id.
+- [x] T13: log the failing workflow step, retry transient SonarQube polling errors, and resume a failed gate without rerunning a completed fix.
+- [x] T13: name report files by shift ID so shifts on the same day do not overwrite one another.
 
 - src/shift.js patrol-error: the first-line split uses /\\r?\\n/ (escaped), so a multi-line error is logged whole.
 

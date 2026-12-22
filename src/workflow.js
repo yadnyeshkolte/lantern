@@ -43,12 +43,19 @@ export async function runOrResume(finding, {
   let fixResult = checkpoint?.state?.nodes?.fix;
   let gateResult = checkpoint?.state?.nodes?.gate;
   if (retry || (!checkpoint && needsGateRepair(existing))) {
+    fixResult = undefined;
     if (existing?.steps?.fix) await reopenStep(fingerprint, 'fix');
     if (existing?.steps?.gate) await reopenStep(fingerprint, 'gate');
   } else if (!fixResult && await isStepDone(fingerprint, 'fix')) fixResult = existing?.steps?.fix?.result;
+  let fixInvoked = false;
   const runtime = new OmegaRuntime();
   for (const [name, execute] of [
-    ['fix', async () => { fixResult = await fix(finding, { repoDir, baseBranch, log, worktreeRoot }); return fixResult; }],
+    ['fix', async () => {
+      if (fixResult) return fixResult;
+      fixInvoked = true;
+      fixResult = await fix(finding, { repoDir, baseBranch, log, worktreeRoot });
+      return fixResult;
+    }],
     ['gate', async () => {
       if (['failed', 'retry-later', 'no-change', 'gave-up'].includes(fixResult?.status)) {
         gateResult = { status: fixResult.status };
@@ -94,7 +101,7 @@ export async function runOrResume(finding, {
   const runner = new AgentWorkflowRunner({ runtime, onCheckpoint: save });
   const input = { input: { fingerprint } };
   const result = await (checkpoint ? runner.resume(workflow, input, { checkpoint }) : runner.run(workflow, input));
-  return fixResult?.tirionStarted === false || fixResult?.status === 'skipped' ? { ...result, tirionStarted: false } : result;
+  return { ...result, tirionStarted: fixInvoked && fixResult?.tirionStarted !== false && fixResult?.status !== 'skipped' };
 }
 
 export default runOrResume;

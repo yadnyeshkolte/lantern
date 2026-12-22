@@ -1,12 +1,14 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { fileURLToPath } from 'node:url';
 
 const execFileAsync = promisify(execFile);
+const script = fileURLToPath(new URL('../../scripts/scan-secrets.sh', import.meta.url));
 
 export async function scanGitleaks(directory, { runner = execFileAsync } = {}) {
   let stdout;
   try {
-    ({ stdout } = await runner('bash', ['scripts/scan-secrets.sh', directory], { maxBuffer: 32 * 1024 * 1024 }));
+    ({ stdout } = await runner('bash', [script, directory], { maxBuffer: 32 * 1024 * 1024 }));
   } catch (error) {
     if (error.stdout && (error.code === 1 || error.code === '1')) stdout = error.stdout;
     else throw error;

@@ -35,6 +35,7 @@ export const config = Object.freeze({
   REPORT_AT: process.env.REPORT_AT || '06:00',
   TZ: process.env.TZ || 'Asia/Kolkata',
   MAX_TIRION_RUNS_PER_SHIFT: number('MAX_TIRION_RUNS_PER_SHIFT', 10),
+  MAX_TIRION_RUNS_PER_PATROL: number('MAX_TIRION_RUNS_PER_PATROL', 2),
   TIRION_PROVIDER_PROFILE: validateTirionProfile(process.env.TIRION_PROVIDER_PROFILE || 'openai_codex'),
   TIRION_MODEL: process.env.TIRION_MODEL || 'gpt-6.2-sol',
   TIRION_REASONING_EFFORT: process.env.TIRION_REASONING_EFFORT || 'high',

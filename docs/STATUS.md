@@ -2,14 +2,16 @@
 
 Keep this short and current. Any agent: read first, update before you stop.
 
-_Last updated: 2026-12-22 (Tue) IST: Lantern is SUBMITTED. Offline pull-the-plug demo is ready._
+_Last updated: 2026-12-22 (Tue) IST: Lantern is SUBMITTED. T13 reliability and reporting work is ready for review._
 
 ## Done
+
+- ✅ T13: failed workflows log the failing step; transient Sonar errors retry and gate-only resumes do not spend Tirion runs. Added per-patrol caps, locked/idempotent requeue, shift-ID reports with dependency verification outcomes, and caret-aware dependency targets. No live shift or demo run; SonarQube Cloud verification is pending review.
 
 - ✅ T14: `npm run demo:plug:offline` kills and resumes a real shift with fake integrations and temp-only state. The demo and duplicate-side-effect regression test pass. The live demo remains unchanged; no offline-demo blockers.
 
 - ✅ Demo video: `~/Videos/lantern/lantern-final-v1.mp4` (2:48.5, 1080p, owner's voiceover). Remotion project in `~/lantern-video`; cut notes in `~/Videos/lantern/analysis/lantern-final-v1/notes.md`. On YouTube (public): https://youtu.be/ZoT3FJSW44M. **Submitted** on the WeMakeDevs form (team SecOnes, code YX7R7J); it can still be edited until Dec 23 23:59 IST.
-- ✅ README: screenshots (crew, PR diff, fork PRs, Tirion at work, pull-the-plug, report, Discord, correction), the real night in numbers, known limits. The 2026-12-20 night run log is committed as `runs/2026-12-20-night.jsonl` (other files in `runs/` stay gitignored). Next: Tirion tasks for the silent gate failure and date-named report files (backlog in docs/TIRION_TASKS.md).
+- ✅ README: screenshots (crew, PR diff, fork PRs, Tirion at work, pull-the-plug, report, Discord, correction), the real night in numbers, known limits. The 2026-12-20 night run log is committed as `runs/2026-12-20-night.jsonl` (other files in `runs/` stay gitignored).
 
 - ✅ T12: dependency fixes use an offline npm-generated lockfile and a pre-push `npm ci`/integrity/OSV gate. Queue blocks malicious and bundled packages; test/gate failures retry through Tirion, and Sonar results must match the pushed commit. Verification: `timeout 300 npm test`; no live shift, Docker, or target PRs exercised.
 - ✅ T11: failed fix checkpoints/ledger outcomes are archived and retried within the two-attempt limit; Tirion run counts exclude resumes past fix; demo-plug accepts resume-at-fix. `timeout 300 npm test` passes (41 tests).

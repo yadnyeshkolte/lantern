@@ -160,20 +160,38 @@ test('priming failure does not start Tirion or gate the stale commit and leaves 
     const options = { repoDir: repo, baseBranch: 'main', worktreeRoot, runner: { run: async () => assert.fail('Tirion started') },
       prime: (item, { worktree }) => primeNpm(item, { worktree, tempRoot, exec: async () => { throw Object.assign(new Error('npm failed'), { stderr: 'npm ERR! unavailable' }); } }),
     };
-    const output = await runOrResume(dependency, {
+    const workflow = {
       checkpointRoot: join(root, 'checkpoints'), worktreeRoot,
       fix: (item) => fixFinding(item, { ...options, log: async (event) => events.push(event) }),
       gate: async () => assert.fail('Gatekeeper ran after priming failure'),
-    });
+    };
+    const output = await runOrResume(dependency, workflow);
     assert.equal(output.status, 'succeeded');
     assert.equal(output.tirionStarted, false);
     assert.equal(events[0].data.status, 'failed');
     assert.match(events[0].data.stderr, /npm ERR! unavailable/);
+    assert.equal((await list())[0].fixAttempts, 1);
+    assert.equal((await runOrResume(dependency, workflow)).tirionStarted, false);
+    assert.equal((await list())[0].fixAttempts, 2);
+    assert.equal(events[1].data.status, 'gave-up');
+    assert.equal((await runOrResume(dependency, workflow)).status, 'skipped');
     assert.deepEqual(await readdir(tempRoot), []);
     const worktree = join(worktreeRoot, 'abcddcba');
     assert.equal(git(worktree, 'status', '--porcelain'), '');
     assert.equal(git(worktree, 'rev-parse', 'HEAD'), oldHead);
   } finally { await rm(tempRoot, { recursive: true, force: true }); }
+}));
+
+test('the requeue reason reaches the next Tirion prompt', async () => fixture(async ({ root, repo }) => {
+  const item = { fingerprint: 'fedcba9800000001', title: 'Rework', file: 'app.js' };
+  await upsertFinding(item);
+  const { resetForRequeue } = await import('../src/ledger.js');
+  await resetForRequeue(item.fingerprint, 'The previous PR changed a public API');
+  let task;
+  const outcome = await fixFinding(item, { repoDir: repo, baseBranch: 'main', worktreeRoot: join(root, 'test-worktrees'),
+    runner: { run: async (input) => { task = input.task; return { exitCode: 0 }; } } });
+  assert.equal(outcome.status, 'no-change');
+  assert.match(task, /manual-requeue: The previous PR changed a public API/);
 }));
 
 test('dependency retry starts from base manifests, gets gate feedback, and keeps a fast-forward history', async () => fixture(async ({ root, repo }) => {
