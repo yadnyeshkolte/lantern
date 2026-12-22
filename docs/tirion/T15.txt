@@ -1,0 +1,42 @@
+Read AGENTS.md first. Two statements Lantern made on the night of 2026-12-22 were not true. Fix both in src/,
+with tests. Keep the change small.
+
+1. The morning report miscounts waiting work (src/shift-finding.js, src/report/).
+   The report said "Hit the cap of 24 Tirion runs at 03:49; 0 auto-fix findings wait for the next shift" and
+   "0 queued for the next shift". In fact 4 queued packages never got a turn. Cause: src/report/index.js keeps
+   only ledger entries that had an event in the shift (inShift), and a finding that was never attempted has
+   no event, so `queued` in src/report/format.js cannot see it.
+   - In drainQueue, count the findings that were ready to run but were held back by the patrol or shift cap,
+     or not reached because the shift is stopping. After each patrol's queue, log one event `queue-waiting`
+     with data { count, items: [{ fingerprint, package or file, ruleId }] } (also when count is 0).
+     Findings skipped as done, covered or gave-up are not waiting.
+   - The report takes the number from the LAST `queue-waiting` event of the shift, for the cap line and for the
+     stats line, and names the waiting items in the cap line, for example:
+     "Hit the cap of 24 Tirion runs at 03:49; 4 auto-fix findings wait for the next shift: set-value, shelljs,
+     tmp, xml2js." Name at most 5, then "+N more".
+   - If waiting work exists without a shift cap, still say so under "What went wrong" in one line.
+   - For an older log with no `queue-waiting` event, do not print a number that was not measured: leave out
+     the count in the cap line, and leave "queued for the next shift" out of the stats line.
+
+2. The dependency gate does not mention advisories that the upgrade itself brings in
+   (src/agents/verify-deps.js, src/agents/gatekeeper.js, src/report/).
+   NodeGoat PR #21 upgrades express and says "Other advisories still reported for express: none", but the new
+   tree has three qs advisories that the base branch does not have. PRs #26 (marked) and #28 (moment) list an
+   advisory as "still reported" although the upgrade introduced it.
+   - verifyAdvisories already scans both lockfiles. Compare them by package name + advisory, treating ids and
+     aliases as the same advisory. Do NOT compare versions: the same advisory on another version of the same
+     package is not new. Return `introducedAdvisories: [{ package, version, ruleId }]`, one per package and
+     advisory, sorted, across ALL packages.
+   - `remainingAdvisories` must then hold only advisories of the fixed package that were already on the base.
+   - Do not block on introduced advisories: an upgrade can remove more than it adds, and a human decides.
+     New malicious (MAL-) packages still block, as now.
+   - PR body, only when there are some: "New advisories this upgrade brings in: qs@6.13.0 GHSA-..., ...
+     Check these before merging." Always keep the existing "still reported" sentence.
+   - Morning report: under "What went wrong", one line per verified fix that brings in advisories, for example
+     "The express upgrade clears GHSA-... but brings in 3 new advisories (qs)."
+
+Tests (node:test, no network, temp dirs) for each bullet, including aliases, the same advisory on another
+version, a log without `queue-waiting`, and a patrol where one finding ran and two were held back.
+Keep functions small: the SonarQube gate on this repo must stay green. Do not run `npm run shift` or
+`npm run demo:plug`, and do not touch the real state/, runs/ or reports/. Do not commit.
+Finish with `timeout 300 npm test`.

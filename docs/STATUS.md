@@ -2,12 +2,15 @@
 
 Keep this short and current. Any agent: read first, update before you stop.
 
-_Last updated: 2026-12-22 (Tue) IST: Lantern is SUBMITTED. T12, T13 and T14 are on `main`; a second night shift is running._
+_Last updated: 2026-12-23 (Wed) IST: Lantern is SUBMITTED (editable until 23:59 IST tonight). The second night is done and checked; T15 is in progress._
 
-## Running now
+## Second night: done
 
-- 🌙 Shift `2026-12-22-night`: started 21:44 IST, ends 04:44 IST on Dec 23; cap 24 Tirion runs, 2 per patrol. Do not edit `src/` or `state/` while it runs. Resume after a crash with the same `--shift-id` (command in docs/RUNBOOK.md). Next: check each new PR by hand, then add the results to the README.
-- Smoke test `2026-12-22-smoke` passed first: adm-zip went through the new gate to NodeGoat PR #16, confirmed from a fresh clone. PRs #9, #10, #11, #13, #14, #15 are closed and requeued; bl, brace-expansion and chownr now go to a human (bundled).
+- ✅ Shift `2026-12-22-night`: 21:44 to 04:44 IST, 7h 0m, 14 patrols, 84 heartbeats, 24 Tirion runs (the cap), no errors or restarts. #12 repaired in place, #17 to #39 opened. Log: `runs/2026-12-22-night.jsonl`. Report: issue #5 and Discord.
+- ✅ All 24, plus #16 from the smoke test, checked from a fresh clone without Lantern's code: `npm ci` works, integrity hashes present, target advisory gone, NodeGoat starts and passes 19 smoke checks (Node 24, database stubbed). npm 6, which the target's Dockerfile uses, also installs the pinned versions (tried on #37, #38, #39).
+- ❌ Two wrong statements, being fixed in T15: the report says 0 fixes wait, but set-value, shelljs, tmp and xml2js never got a turn; and PR #21 does not say that the express upgrade brings in three `qs` advisories. #26 and #28 list an advisory as "still reported" that their upgrade brought in.
+- ⚠️ 218 of the 300 pairs among the 25 PRs conflict (same `overrides` block and lockfile), so merging one means refreshing the others.
+- Not done, needs the owner's OK: a correcting comment on issue #5 and on PRs #21, #26 and #28; the new log and report links in the submission form.
 
 ## Done
 

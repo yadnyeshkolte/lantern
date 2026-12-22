@@ -9,4 +9,5 @@ coverage/
 .DS_Store
 runs/*
 !runs/2026-12-20-night.jsonl
+!runs/2026-12-22-night.jsonl
 reports/

@@ -13,7 +13,9 @@ Built with **Tirion**, running on **[Omega](https://github.com/future-agi/omega)
 
 ![The crew: Scout, Triage, Fixer, Gatekeeper, pull request, Night Clerk](docs/images/crew.png)
 
-## One real night, in numbers
+## Two real nights, in numbers
+
+### Night 1: 20 December
 
 On 20 December, Lantern ran a 7-hour shift against a fork of OWASP NodeGoat, with no one at the keyboard.
 The full run log is in the repo: [`runs/2026-12-20-night.jsonl`](runs/2026-12-20-night.jsonl).
@@ -31,6 +33,32 @@ The full run log is in the repo: [`runs/2026-12-20-night.jsonl`](runs/2026-12-20
 
 All 10 Tirion runs happened in the first 15 minutes. At 23:05 the shift hit its cap, and for the
 rest of the night it kept patrolling and logging without starting new fixes. The morning report says so.
+
+### Night 2: 22 December, after fixing what night 1 got wrong
+
+Between the two nights Lantern got a real check for dependency fixes and a limit of 2 fixes per patrol
+([why](#when-a-green-gate-was-not-enough)). Full log: [`runs/2026-12-22-night.jsonl`](runs/2026-12-22-night.jsonl).
+
+| | |
+|---|---|
+| Shift | 21:44 → 04:44 IST, 7h 0m, no restarts |
+| Patrols on Omega | 14 (the last one: 396 findings, 40 of them on the fix list, counting those already in a PR) |
+| Tirion runs | 24, the cap for that shift, spread from 21:44 to 03:49 |
+| Pull requests | 24, each through the dependency check and the SonarQube gate: [#12](https://github.com/yadnyeshkolte/NodeGoat/pull/12) repaired in place, and [#17 – #39](https://github.com/yadnyeshkolte/NodeGoat/pulls?q=is%3Apr+is%3Aopen) |
+| Time per fix | about 31 s for Tirion, 81 s from picking a finding to a PR that is ready for review |
+| Not reached | 4 packages: `set-value`, `shelljs`, `tmp`, `xml2js` |
+| Merged | Nothing. Every change waits for a human. |
+
+The next morning we checked those 24 PRs and #16 again from a fresh clone, without using Lantern's own code:
+
+- **All 25 hold up.** Each installs with `npm ci`, has no missing integrity hash, and no longer has the
+  advisory it set out to fix.
+- **The app still runs.** On every branch NodeGoat starts and passes the same 19 checks as `master` (login, sessions,
+  pages, markdown, static files), on Node 24 with the database stubbed. This was a check by hand; it is not part of
+  Lantern's gate.
+- **Two of Lantern's own statements were wrong.** The report said 0 fixes were waiting, but 4 were. And
+  [#21](https://github.com/yadnyeshkolte/NodeGoat/pull/21) fixes `express` but brings in three `qs` advisories
+  that `master` does not have, which the PR does not mention.
 
 ## What the crew does
 
@@ -156,7 +184,9 @@ Six PRs are closed, each with a comment saying what was wrong
 now checks four things: the lockfile is valid, no integrity hash is missing, `npm ci` really installs it,
 and a rescan no longer reports the advisory. Tirion no longer edits the lockfile by hand; it runs npm. We ran
 the new gate on the seven old dependency PRs, and it blocks all seven, including #12, which we had left open.
-The first fix through it is [#16](https://github.com/yadnyeshkolte/NodeGoat/pull/16), which replaces #9.
+The first fix through it was [#16](https://github.com/yadnyeshkolte/NodeGoat/pull/16), which replaces #9. On the
+second night Lantern repaired #12 and replaced #11 and #13 with #18 and #17. The packages in #10, #14 and #15
+have copies bundled inside other packages, so those now go to a human.
 
 ## Known limits
 
@@ -164,6 +194,8 @@ The first fix through it is [#16](https://github.com/yadnyeshkolte/NodeGoat/pull
   waits for the next patrol. Resuming a gate does not spend a Tirion run.
 - **Fixes are syntax-checked (`node --check`) and gated by SonarQube**, but the target's own test
   suite is not run. A human reviews every PR.
+- **The dependency PRs conflict with each other.** Each starts from `master` and edits the same two files, so of the
+  300 possible pairs from the second night (with #16), 218 conflict. Merging one means refreshing most of the others.
 - **SonarQube does not check lockfiles.** Lantern verifies dependency fixes separately, but
   an incompatible upgrade may still need runtime testing before merge.
 - Secrets and malicious packages are never auto-fixed: rotating a key or removing a package is
