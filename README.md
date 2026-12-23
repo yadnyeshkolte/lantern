@@ -58,8 +58,8 @@ The next morning we checked those 24 PRs and #16 again from a fresh clone, witho
   Lantern's gate.
 - **Two of Lantern's own statements were wrong.** The report said 0 fixes were waiting, but 4 were. And
   [#21](https://github.com/yadnyeshkolte/NodeGoat/pull/21) fixes `express` but brings in three `qs` advisories
-  that `master` does not have, which the PR does not mention. Tirion fixed both the same morning
-  ([T15](docs/tirion/T15.txt)): the report now takes the number from what the queue measured, and a dependency PR
+  that `master` does not have, which the PR did not mention. Both now have a correcting comment. Tirion fixed the
+  cause the same morning ([T15](docs/tirion/T15.txt)): the report now takes the number from what the queue measured, and a dependency PR
   names any advisory its upgrade brings in.
 
 ## What the crew does
